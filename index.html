@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
+  <title>Google Dino — Шаг 1</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background-color: #f3f4f6;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #374151;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      margin-bottom: 16px;
+      color: #4b5563;
+    }
+
+    #gameCanvas {
+      background-color: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <h1>Google Dino — Шаг 1</h1>
+  <canvas id="gameCanvas" width="800" height="250"></canvas>
+
+  <script>
+    // 1. Получаем доступ к холсту (canvas) и его 2D-контексту для рисования
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 2. Координата линии земли по вертикали (ось Y считается сверху вниз)
+    const GROUND_Y = 210;
+
+    // 3. Объект динозавра с его размерами, координатами и цветом
+    const dino = {
+      x: 60,
+      width: 40,
+      height: 50,
+      y: GROUND_Y - 50, // Ставим динозавра ровно на линию земли (210 - 50 = 160)
+      color: '#27ae60'
+    };
+
+    // Функция отрисовки горизонтальной линии земли
+    function drawGround() {
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.strokeStyle = '#535353';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Функция отрисовки динозавра
+    function drawDino() {
+      ctx.fillStyle = dino.color;
+      ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
+    }
+
+    // Главная функция отрисовки кадра
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawGround();
+      drawDino();
+    }
+
+    // Рисуем сцену первый раз
+    render();
+  </script>
+</body>
+</html>
