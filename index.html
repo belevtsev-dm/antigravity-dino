@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 1</title>
+  <title>Google Dino — Шаг 2</title>
   <style>
     * {
       box-sizing: border-box;
@@ -46,7 +46,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 1</h1>
+  <h1>Google Dino — Шаг 2</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
 
   <script>
@@ -57,7 +57,11 @@
     // 2. Координата линии земли по вертикали (ось Y считается сверху вниз)
     const GROUND_Y = 210;
 
-    // 3. Объект динозавра с его размерами, координатами и цветом
+    // 3. Параметры движения мира (для наглядной работы игрового цикла)
+    let gameSpeed = 5;    // Скорость движения земли в пикселях за кадр
+    let groundOffset = 0; // Текущее смещение узора земли
+
+    // 4. Объект динозавра с его размерами, координатами и цветом
     const dino = {
       x: 60,
       width: 40,
@@ -66,7 +70,13 @@
       color: '#27ae60'
     };
 
-    // Функция отрисовки горизонтальной линии земли
+    // Обновление состояния игры на каждом кадре
+    function update() {
+      // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
+      groundOffset = (groundOffset - gameSpeed) % 40;
+    }
+
+    // Функция отрисовки горизонтальной линии земли и бегущих штрихов
     function drawGround() {
       ctx.beginPath();
       ctx.moveTo(0, GROUND_Y);
@@ -74,6 +84,13 @@
       ctx.strokeStyle = '#535353';
       ctx.lineWidth = 2;
       ctx.stroke();
+
+      // Небольшие штрихи под линией земли, чтобы видеть движение
+      ctx.fillStyle = '#9ca3af';
+      for (let x = groundOffset; x < canvas.width; x += 40) {
+        ctx.fillRect(x, GROUND_Y + 8, 12, 2);
+        ctx.fillRect(x + 22, GROUND_Y + 15, 6, 2);
+      }
     }
 
     // Функция отрисовки динозавра
@@ -89,8 +106,15 @@
       drawDino();
     }
 
-    // Рисуем сцену первый раз
-    render();
+    // Игровой цикл: обновляем логику -> рисуем кадр -> планируем следующий кадр
+    function gameLoop() {
+      update();
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Запускаем игровой цикл
+    gameLoop();
   </script>
 </body>
 
