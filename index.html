@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 5</title>
+  <title>Google Dino — Шаг 6</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 5</h1>
+  <h1>Google Dino — Шаг 6</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать заново)</p>
 
@@ -61,15 +61,19 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    // 2. Координата линии земли и константы физики
+    // 2. Координата линии земли, константы физики и скорости
     const GROUND_Y = 210;
     const GRAVITY = 0.7;     // Сила гравитации (ускорение вниз на каждом кадре)
     const JUMP_FORCE = -13;  // Начальный импульс прыжка вверх (отрицательный, т.к. Y растёт вниз)
+    const BASE_SPEED = 5;    // Начальная скорость мира
+    const MAX_SPEED = 12;    // Максимальная скорость, чтобы игра оставалась проходимой
 
-    // 3. Состояние игры и параметры движения мира
-    let isGameOver = false; // Флаг: закончилась ли игра
-    let gameSpeed = 5;      // Скорость движения земли и препятствий в пикселях за кадр
-    let groundOffset = 0;   // Текущее смещение узора земли
+    // 3. Состояние игры, очки и параметры движения мира
+    let isGameOver = false;  // Флаг: закончилась ли игра
+    let gameSpeed = BASE_SPEED;
+    let groundOffset = 0;    // Текущее смещение узора земли
+    let score = 0;           // Текущие очки (увеличиваются плавно каждый кадр)
+    let highScore = Number(localStorage.getItem('dinoHighScore')) || 0; // Рекорд из памяти браузера
 
     // 4. Препятствия (кактусы) и таймер их появления
     let obstacles = [];  // Список всех кактусов, которые сейчас находятся на экране
@@ -86,6 +90,11 @@
       color: '#27ae60'
     };
 
+    // Форматирование счёта в стиле 00042 (5 цифр с ведущими нулями)
+    function formatScore(value) {
+      return String(Math.floor(value)).padStart(5, '0');
+    }
+
     // Функция проверки столкновения двух прямоугольников (AABB)
     function isColliding(a, b) {
       return (
@@ -99,6 +108,8 @@
     // Функция перезапуска игры в начальное состояние
     function restartGame() {
       isGameOver = false;
+      score = 0;
+      gameSpeed = BASE_SPEED;
       obstacles = [];
       spawnTimer = 60;
       groundOffset = 0;
@@ -157,6 +168,10 @@
         return;
       }
 
+      // Начисляем очки и постепенно ускоряем игру каждые 100 очков
+      score += 0.15;
+      gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + Math.floor(score / 100) * 0.5);
+
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed) % 40;
 
@@ -186,6 +201,13 @@
 
         if (isColliding(dino, obstacle)) {
           isGameOver = true;
+
+          // Если побили рекорд — сохраняем его в localStorage
+          const finalScore = Math.floor(score);
+          if (finalScore > highScore) {
+            highScore = finalScore;
+            localStorage.setItem('dinoHighScore', highScore);
+          }
           break;
         }
       }
@@ -225,6 +247,20 @@
       ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
     }
 
+    // Функция отрисовки текущего счёта и рекорда в правом верхнем углу
+    function drawScore() {
+      ctx.font = 'bold 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'right';
+
+      // Рекорд (HI) чуть светлее
+      ctx.fillStyle = '#9ca3af';
+      ctx.fillText('HI ' + formatScore(highScore), canvas.width - 95, 32);
+
+      // Текущий счёт
+      ctx.fillStyle = '#374151';
+      ctx.fillText(formatScore(score), canvas.width - 20, 32);
+    }
+
     // Функция отрисовки экрана окончания игры
     function drawGameOver() {
       if (!isGameOver) {
@@ -253,6 +289,7 @@
       drawGround();
       drawObstacles();
       drawDino();
+      drawScore();
       drawGameOver();
     }
 
