@@ -415,11 +415,11 @@
     }
 
     function playStepSound(footIndex) {
-      // Тихий мягкий «тук-тук»: левая и правая нога чуть отличаются по тону
+      // Мягкий отчётливый «тук-тук»: левая и правая нога чуть отличаются по тону
       if (!audioCtx || audioCtx.state !== 'running') return;
-      const startFreq = footIndex === 0 ? 140 : 165;
-      const endFreq = footIndex === 0 ? 55 : 65;
-      playTone(startFreq, endFreq, 0.035, 'triangle', 0.028);
+      const startFreq = footIndex === 0 ? 220 : 260;
+      const endFreq = footIndex === 0 ? 95 : 115;
+      playTone(startFreq, endFreq, 0.045, 'triangle', 0.09);
     }
 
     muteBtn.addEventListener('click', () => {
