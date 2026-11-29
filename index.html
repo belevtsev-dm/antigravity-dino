@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 12</title>
+  <title>Google Dino — Шаг 13</title>
   <style>
     * {
       box-sizing: border-box;
@@ -43,19 +43,45 @@
       display: block;
     }
 
-    .hint {
+    .controls {
       margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .hint {
       font-size: 0.9rem;
       color: #6b7280;
+    }
+
+    #muteBtn {
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      color: #374151;
+      background-color: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    #muteBtn:hover {
+      background-color: #f9fafb;
     }
   </style>
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 12</h1>
+  <h1>Google Dino — Шаг 13</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
-  <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
-    приседание</p>
+  <div class="controls">
+    <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
+      приседание</p>
+    <button id="muteBtn" type="button">🔊 Звук: вкл</button>
+  </div>
 
   <script>
     // 1. Получаем доступ к холсту (canvas) и его 2D-контексту для рисования
@@ -298,7 +324,71 @@
     let gameSpeed = BASE_SPEED;
     let groundOffset = 0;     // Текущее смещение узора земли
     let score = 0;            // Текущие очки
+    let lastMilestone = 0;    // Последняя пройденная сотня очков (для звука каждые 100 очков)
     let highScore = Number(localStorage.getItem('dinoHighScore')) || 0; // Рекорд из памяти браузера
+
+    // 7.5. Ретро-звуки на встроенном Web Audio API (без внешних файлов)
+    const muteBtn = document.getElementById('muteBtn');
+    let audioCtx = null;      // Создаётся при первом нажатии (правило браузеров)
+    let isMuted = false;      // Выключен ли звук
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    // Универсальный 8-битный синтезатор одной ноты
+    function playTone(startFreq, endFreq, duration, type = 'square', volume = 0.08, delay = 0) {
+      if (isMuted) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime + delay;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      osc.type = type; // 'square' — классический 8-битный звук, 'sawtooth' — более резкий
+      osc.frequency.setValueAtTime(startFreq, now);
+      if (endFreq !== startFreq) {
+        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      }
+
+      // Плавное затухание громкости, чтобы не было щелчка в конце
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    }
+
+    function playJumpSound() {
+      playTone(300, 620, 0.11, 'square', 0.07);
+    }
+
+    function playScoreSound() {
+      // Двойной бодрый сигнал «бип-биип!» каждые 100 очков
+      playTone(587, 587, 0.08, 'square', 0.07, 0);
+      playTone(880, 880, 0.14, 'square', 0.07, 0.09);
+    }
+
+    function playGameOverSound() {
+      playTone(260, 90, 0.25, 'sawtooth', 0.09);
+    }
+
+    muteBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? '🔇 Звук: выкл' : '🔊 Звук: вкл';
+      muteBtn.blur(); // Убираем фокус с кнопки, чтобы Пробел не нажимал её снова
+    });
 
     // 8. Препятствия (кактусы), декоративные камни и таймер спавна
     let obstacles = [];    // Список всех кактусов, которые сейчас находятся на экране
@@ -423,6 +513,7 @@
     function restartGame() {
       isGameOver = false;
       score = 0;
+      lastMilestone = 0;
       gameSpeed = BASE_SPEED;
       obstacles = [];
       spawnTimer = 1.0;
@@ -481,6 +572,7 @@
       if (dino.isOnGround && !dino.isDucking) {
         dino.vy = JUMP_FORCE;
         dino.isOnGround = false;
+        playJumpSound();
       }
     }
 
@@ -525,9 +617,14 @@
         return;
       }
 
-      // Начисляем очки и постепенно ускоряем игру каждые 100 очков (+30 px/сек)
+      // Начисляем очки, проверяем каждую пройденную сотню и ускоряем игру
       score += SCORE_RATE * dt;
-      gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + Math.floor(score / 100) * 30);
+      const currentMilestone = Math.floor(score / 100);
+      if (currentMilestone > lastMilestone) {
+        lastMilestone = currentMilestone;
+        playScoreSound();
+      }
+      gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed * dt) % 40;
@@ -579,6 +676,7 @@
         if (isColliding(dino, obstacle)) {
           isGameOver = true;
           setDucking(false);
+          playGameOverSound();
 
           // Если побили рекорд — сохраняем его в localStorage
           const finalScore = Math.floor(score);
