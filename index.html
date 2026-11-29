@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 8</title>
+  <title>Google Dino — Шаг 9</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 8</h1>
+  <h1>Google Dino — Шаг 9</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать
     заново)</p>
@@ -180,7 +180,34 @@
       ]
     ];
 
-    // 5. Состояние игры, время, очки и параметры движения мира
+    // 5. Пиксельный спрайт облака и список фоновых облаков (параллакс)
+    const CLOUD_SPRITE = [
+      '....#####....',
+      '..#########..',
+      '.###########.',
+      '#############',
+      '.###########.'
+    ];
+
+    // Создаёт облако с заданной позицией X, случайной высотой и медленной скоростью
+    function createCloud(startX) {
+      return {
+        x: startX,
+        y: 25 + Math.floor(Math.random() * 65), // Высота в верхней части неба (25–90 px)
+        width: CLOUD_SPRITE[0].length * PIXEL_SIZE,
+        speed: 35 + Math.random() * 25,         // Медленная скорость: 35–60 px/сек
+        color: '#d1d5db'                        // Мягкий серый цвет для фона
+      };
+    }
+
+    // На старте сразу размещаем 3 облака по всей ширине неба
+    const clouds = [
+      createCloud(140),
+      createCloud(430),
+      createCloud(710)
+    ];
+
+    // 6. Состояние игры, время, очки и параметры движения мира
     let isGameOver = false;   // Флаг: закончилась ли игра
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
@@ -360,6 +387,22 @@
 
       // Удаляем кактусы, которые полностью уехали за левый край экрана
       obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > 0);
+
+      // Плавно двигаем облака влево и переносим улетевшие обратно вправо
+      for (const cloud of clouds) {
+        cloud.x -= cloud.speed * dt;
+        if (cloud.x + cloud.width < 0) {
+          cloud.x = canvas.width + 20 + Math.random() * 140;
+          cloud.y = 25 + Math.floor(Math.random() * 65);
+        }
+      }
+    }
+
+    // Функция отрисовки серых облаков на фоне
+    function drawClouds() {
+      for (const cloud of clouds) {
+        drawSprite(CLOUD_SPRITE, cloud.x, cloud.y, PIXEL_SIZE, cloud.color);
+      }
     }
 
     // Функция отрисовки горизонтальной линии земли и бегущих штрихов
@@ -438,6 +481,7 @@
     // Главная функция отрисовки кадра
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawClouds();
       drawGround();
       drawObstacles();
       drawDino();
