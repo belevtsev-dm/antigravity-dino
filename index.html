@@ -281,7 +281,7 @@
     // Создаёт декоративный камень в свободном месте, цветом линии земли
     function createRock(startX, excludeItem = null) {
       const sprite = ROCK_SPRITES[Math.floor(Math.random() * ROCK_SPRITES.length)];
-      const pixelSize = ROCK_SIZES[Math.floor(Math.random() * ROCK_SIZES.length)];
+      const pixelSize = ROCK_SIZES[Math.floor(Math.random() * ROCK_SIZES.length)] / 1.25;
       const width = sprite[0].length * pixelSize;
       const height = sprite.length * pixelSize;
       const x = findFreeX(startX, width, excludeItem);
