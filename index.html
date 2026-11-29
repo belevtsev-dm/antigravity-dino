@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 2</title>
+  <title>Google Dino — Шаг 3</title>
   <style>
     * {
       box-sizing: border-box;
@@ -42,38 +42,81 @@
       height: auto;
       display: block;
     }
+
+    .hint {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: #6b7280;
+    }
   </style>
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 2</h1>
+  <h1>Google Dino — Шаг 3</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
+  <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть</p>
 
   <script>
     // 1. Получаем доступ к холсту (canvas) и его 2D-контексту для рисования
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    // 2. Координата линии земли по вертикали (ось Y считается сверху вниз)
+    // 2. Координата линии земли и константы физики
     const GROUND_Y = 210;
+    const GRAVITY = 0.7;     // Сила гравитации (ускорение вниз на каждом кадре)
+    const JUMP_FORCE = -13;  // Начальный импульс прыжка вверх (отрицательный, т.к. Y растёт вниз)
 
-    // 3. Параметры движения мира (для наглядной работы игрового цикла)
+    // 3. Параметры движения мира
     let gameSpeed = 5;    // Скорость движения земли в пикселях за кадр
     let groundOffset = 0; // Текущее смещение узора земли
 
-    // 4. Объект динозавра с его размерами, координатами и цветом
+    // 4. Объект динозавра с его размерами, координатами и физикой прыжка
     const dino = {
       x: 60,
       width: 40,
       height: 50,
       y: GROUND_Y - 50, // Ставим динозавра ровно на линию земли (210 - 50 = 160)
+      vy: 0,            // Текущая вертикальная скорость
+      isOnGround: true, // Стоит ли динозавр на земле
       color: '#27ae60'
     };
+
+    // Функция прыжка: срабатывает только когда динозавр стоит на земле
+    function jump() {
+      if (dino.isOnGround) {
+        dino.vy = JUMP_FORCE;
+        dino.isOnGround = false;
+      }
+    }
+
+    // Обработчик нажатий клавиш
+    function handleKeyDown(event) {
+      if (event.code === 'Space' || event.code === 'ArrowUp') {
+        event.preventDefault(); // Запрещаем странице прокручиваться от пробела/стрелки
+        jump();
+      }
+    }
+
+    // Подключаем управление с клавиатуры и кликом/касанием по холсту
+    document.addEventListener('keydown', handleKeyDown);
+    canvas.addEventListener('pointerdown', jump);
 
     // Обновление состояния игры на каждом кадре
     function update() {
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed) % 40;
+
+      // Применяем гравитацию к вертикальной скорости и двигаем динозавра
+      dino.vy += GRAVITY;
+      dino.y += dino.vy;
+
+      // Проверяем приземление, чтобы динозавр не провалился сквозь землю
+      const groundLevel = GROUND_Y - dino.height;
+      if (dino.y >= groundLevel) {
+        dino.y = groundLevel;
+        dino.vy = 0;
+        dino.isOnGround = true;
+      }
     }
 
     // Функция отрисовки горизонтальной линии земли и бегущих штрихов
