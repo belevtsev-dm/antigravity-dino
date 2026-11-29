@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 4</title>
+  <title>Google Dino — Шаг 5</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,9 +52,9 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 4</h1>
+  <h1>Google Dino — Шаг 5</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
-  <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть</p>
+  <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать заново)</p>
 
   <script>
     // 1. Получаем доступ к холсту (canvas) и его 2D-контексту для рисования
@@ -66,9 +66,10 @@
     const GRAVITY = 0.7;     // Сила гравитации (ускорение вниз на каждом кадре)
     const JUMP_FORCE = -13;  // Начальный импульс прыжка вверх (отрицательный, т.к. Y растёт вниз)
 
-    // 3. Параметры движения мира
-    let gameSpeed = 5;    // Скорость движения земли и препятствий в пикселях за кадр
-    let groundOffset = 0; // Текущее смещение узора земли
+    // 3. Состояние игры и параметры движения мира
+    let isGameOver = false; // Флаг: закончилась ли игра
+    let gameSpeed = 5;      // Скорость движения земли и препятствий в пикселях за кадр
+    let groundOffset = 0;   // Текущее смещение узора земли
 
     // 4. Препятствия (кактусы) и таймер их появления
     let obstacles = [];  // Список всех кактусов, которые сейчас находятся на экране
@@ -85,10 +86,31 @@
       color: '#27ae60'
     };
 
+    // Функция проверки столкновения двух прямоугольников (AABB)
+    function isColliding(a, b) {
+      return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+      );
+    }
+
+    // Функция перезапуска игры в начальное состояние
+    function restartGame() {
+      isGameOver = false;
+      obstacles = [];
+      spawnTimer = 60;
+      groundOffset = 0;
+      dino.y = GROUND_Y - dino.height;
+      dino.vy = 0;
+      dino.isOnGround = true;
+    }
+
     // Функция создания нового кактуса за правым краем экрана
     function spawnObstacle() {
-      const width = Math.random() < 0.5 ? 20 : 30;               // Узкий или широкий кактус
-      const height = 35 + Math.floor(Math.random() * 21);        // Случайная высота от 35 до 55 px
+      const width = Math.random() < 0.5 ? 20 : 30;        // Узкий или широкий кактус
+      const height = 35 + Math.floor(Math.random() * 21); // Случайная высота от 35 до 55 px
 
       obstacles.push({
         x: canvas.width,
@@ -107,20 +129,34 @@
       }
     }
 
+    // Общее действие игрока: если проиграли — рестарт, иначе — прыжок
+    function handleAction() {
+      if (isGameOver) {
+        restartGame();
+      } else {
+        jump();
+      }
+    }
+
     // Обработчик нажатий клавиш
     function handleKeyDown(event) {
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         event.preventDefault(); // Запрещаем странице прокручиваться от пробела/стрелки
-        jump();
+        handleAction();
       }
     }
 
     // Подключаем управление с клавиатуры и кликом/касанием по холсту
     document.addEventListener('keydown', handleKeyDown);
-    canvas.addEventListener('pointerdown', jump);
+    canvas.addEventListener('pointerdown', handleAction);
 
     // Обновление состояния игры на каждом кадре
     function update() {
+      // Если игра окончена — останавливаем всё движение
+      if (isGameOver) {
+        return;
+      }
+
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed) % 40;
 
@@ -144,9 +180,14 @@
         spawnTimer = 70 + Math.floor(Math.random() * 51);
       }
 
-      // Двигаем все кактусы влево
+      // Двигаем все кактусы влево и проверяем столкновение с динозавром
       for (const obstacle of obstacles) {
         obstacle.x -= gameSpeed;
+
+        if (isColliding(dino, obstacle)) {
+          isGameOver = true;
+          break;
+        }
       }
 
       // Удаляем кактусы, которые полностью уехали за левый край экрана
@@ -184,12 +225,35 @@
       ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
     }
 
+    // Функция отрисовки экрана окончания игры
+    function drawGameOver() {
+      if (!isGameOver) {
+        return;
+      }
+
+      // Лёгкое полупрозрачное затемнение поверх сцены
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Заголовок GAME OVER по центру
+      ctx.fillStyle = '#374151';
+      ctx.font = 'bold 28px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
+
+      // Подсказка для перезапуска
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '15px system-ui, sans-serif';
+      ctx.fillText('Нажмите Пробел или кликните, чтобы начать заново', canvas.width / 2, canvas.height / 2 + 20);
+    }
+
     // Главная функция отрисовки кадра
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawGround();
       drawObstacles();
       drawDino();
+      drawGameOver();
     }
 
     // Игровой цикл: обновляем логику -> рисуем кадр -> планируем следующий кадр
