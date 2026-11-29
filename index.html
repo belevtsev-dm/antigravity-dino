@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 11</title>
+  <title>Google Dino — Шаг 12</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 11</h1>
+  <h1>Google Dino — Шаг 12</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
     приседание</p>
@@ -199,6 +199,36 @@
         '###########'
       ]
     ];
+
+    // 4.5. Пиксельные спрайты птеродактиля (2 кадра взмаха крыльев, летит влево)
+    const PTERO_SPRITES = [
+      // Крылья вверх
+      [
+        '.....##.....',
+        '....###.....',
+        '...####.....',
+        '..###.......',
+        '#####.####..',
+        '...#########',
+        '.....#####..',
+        '............'
+      ],
+      // Крылья вниз
+      [
+        '............',
+        '............',
+        '............',
+        '..###.......',
+        '#####.####..',
+        '...#########',
+        '....######..',
+        '.....###....'
+      ]
+    ];
+
+    // 3 высоты полёта птеродактиля над землёй:
+    // 4 — низкий (перепрыгнуть), 22 — средний (пригнуться!), 48 — высокий (пробежать под ним)
+    const PTERO_ALTITUDES = [4, 22, 48];
 
     // 5. Пиксельный спрайт тучи и 3 слоя по размеру/оттенку (многослойный параллакс)
     const CLOUD_SPRITE = [
@@ -404,19 +434,44 @@
       dino.animFrame = 0;
     }
 
-    // Функция создания нового случайного кактуса за правым краем экрана
+    // Функция создания нового случайного препятствия (кактуса или птеродактиля)
     function spawnObstacle() {
+      // Начиная с 50 очков, с вероятностью 35% прилетает птеродактиль
+      const shouldSpawnPtero = score >= 50 && Math.random() < 0.35;
+
+      if (shouldSpawnPtero) {
+        const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
+        const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
+        const altitude = PTERO_ALTITUDES[Math.floor(Math.random() * PTERO_ALTITUDES.length)];
+
+        obstacles.push({
+          type: 'ptero',
+          x: canvas.width + 20,
+          y: GROUND_Y - height - altitude,
+          width: width,
+          height: height,
+          frames: PTERO_SPRITES,
+          animTimer: 0,
+          animFrame: 0,
+          speedMultiplier: 1.1, // Летит чуть быстрее скорости земли
+          color: '#475569'
+        });
+        return;
+      }
+
       const sprite = CACTUS_SPRITES[Math.floor(Math.random() * CACTUS_SPRITES.length)];
       const width = sprite[0].length * PIXEL_SIZE;
       const height = sprite.length * PIXEL_SIZE;
       const x = findFreeX(canvas.width, width);
 
       obstacles.push({
+        type: 'cactus',
         x: x,
         y: GROUND_Y - height,
         width: width,
         height: height,
         sprite: sprite,
+        speedMultiplier: 1,
         color: '#15803d'
       });
     }
@@ -508,9 +563,18 @@
         spawnTimer = 1.1 + Math.random() * 0.9;
       }
 
-      // Двигаем все кактусы влево и проверяем столкновение с динозавром
+      // Двигаем все препятствия (кактусы и птеродактилей) влево и проверяем столкновение
       for (const obstacle of obstacles) {
-        obstacle.x -= gameSpeed * dt;
+        obstacle.x -= gameSpeed * obstacle.speedMultiplier * dt;
+
+        // Анимация взмахов крыльев у птеродактиля каждые 0.18 секунды
+        if (obstacle.type === 'ptero') {
+          obstacle.animTimer += dt;
+          if (obstacle.animTimer >= 0.18) {
+            obstacle.animTimer = 0;
+            obstacle.animFrame = obstacle.animFrame === 0 ? 1 : 0;
+          }
+        }
 
         if (isColliding(dino, obstacle)) {
           isGameOver = true;
@@ -526,7 +590,7 @@
         }
       }
 
-      // Удаляем кактусы, которые полностью уехали за левый край экрана
+      // Удаляем препятствия, которые полностью уехали за левый край экрана
       obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > 0);
 
       // Плавно двигаем облака влево и переносим улетевшие обратно вправо
@@ -578,10 +642,13 @@
       }
     }
 
-    // Функция отрисовки всех кактусов
+    // Функция отрисовки всех препятствий (кактусов и птеродактилей)
     function drawObstacles() {
       for (const obstacle of obstacles) {
-        drawSprite(obstacle.sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
+        const sprite = obstacle.type === 'ptero'
+          ? obstacle.frames[obstacle.animFrame]
+          : obstacle.sprite;
+        drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
       }
     }
 
