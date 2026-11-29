@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 9</title>
+  <title>Google Dino — Шаг 10</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 9</h1>
+  <h1>Google Dino — Шаг 10</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать
     заново)</p>
@@ -218,7 +218,55 @@
       createCloud(440, 2)
     ];
 
-    // 6. Состояние игры, время, очки и параметры движения мира
+    // 6. Декоративные камни на земле (3 формы, 5 размеров, 5 оттенков серого, без столкновений)
+    const ROCK_SPRITES = [
+      // Плоский камешек
+      [
+        '.##.',
+        '####'
+      ],
+      // Угловатый камень
+      [
+        '.##..',
+        '####.',
+        '#####'
+      ],
+      // Округлый булыжник
+      [
+        '..##..',
+        '.####.',
+        '######'
+      ]
+    ];
+
+    const ROCK_SIZES = [1.5, 2, 2.5, 3, 3.5]; // 5 размеров пикселя камня
+    const ROCK_COLORS = ['#d1d5db', '#9ca3af', '#6b7280', '#4b5563', '#374151']; // 5 оттенков серого
+
+    // Создаёт декоративный камень со случайной формой, размером и оттенком серого
+    function createRock(startX) {
+      const sprite = ROCK_SPRITES[Math.floor(Math.random() * ROCK_SPRITES.length)];
+      const pixelSize = ROCK_SIZES[Math.floor(Math.random() * ROCK_SIZES.length)];
+      const color = ROCK_COLORS[Math.floor(Math.random() * ROCK_COLORS.length)];
+      const width = sprite[0].length * pixelSize;
+      const height = sprite.length * pixelSize;
+
+      return {
+        x: startX,
+        y: GROUND_Y + 4 + Math.floor(Math.random() * 18) - Math.floor(height / 2),
+        width: width,
+        height: height,
+        pixelSize: pixelSize,
+        sprite: sprite,
+        color: color
+      };
+    }
+
+    // Разбрасываем 10 камней вдоль всей полосы земли
+    const rocks = Array.from({ length: 10 }, (_, i) =>
+      createRock(i * 85 + Math.floor(Math.random() * 50))
+    );
+
+    // 7. Состояние игры, время, очки и параметры движения мира
     let isGameOver = false;   // Флаг: закончилась ли игра
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
@@ -407,6 +455,14 @@
           cloud.y = 25 + Math.floor(Math.random() * 65);
         }
       }
+
+      // Двигаем камни вместе с землёй и пересоздаём уехавшие за левый край
+      for (let i = 0; i < rocks.length; i++) {
+        rocks[i].x -= gameSpeed * dt;
+        if (rocks[i].x + rocks[i].width < 0) {
+          rocks[i] = createRock(canvas.width + 10 + Math.random() * 120);
+        }
+      }
     }
 
     // Функция отрисовки серых туч на фоне (у каждого слоя свой размер и оттенок)
@@ -430,6 +486,13 @@
       for (let x = groundOffset; x < canvas.width; x += 40) {
         ctx.fillRect(x, GROUND_Y + 8, 12, 2);
         ctx.fillRect(x + 22, GROUND_Y + 15, 6, 2);
+      }
+    }
+
+    // Функция отрисовки декоративных камней на земле
+    function drawRocks() {
+      for (const rock of rocks) {
+        drawSprite(rock.sprite, rock.x, rock.y, rock.pixelSize, rock.color);
       }
     }
 
@@ -494,6 +557,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawClouds();
       drawGround();
+      drawRocks();
       drawObstacles();
       drawDino();
       drawScore();
