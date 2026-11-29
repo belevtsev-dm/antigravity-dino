@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 7</title>
+  <title>Google Dino — Шаг 8</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 7</h1>
+  <h1>Google Dino — Шаг 8</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать заново)</p>
 
@@ -61,15 +61,121 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    // 2. Координата линии земли, константы физики и скорости (теперь всё измеряется в секундах!)
+    // 2. Координата линии земли, размер пикселя и константы физики (в секундах)
     const GROUND_Y = 210;
+    const PIXEL_SIZE = 4;     // Размер одного «пикселя» наших спрайтов (4×4 px)
     const GRAVITY = 2520;     // Ускорение свободного падения (пикселей в секунду²)
     const JUMP_FORCE = -780;  // Начальная скорость прыжка вверх (пикселей в секунду)
     const BASE_SPEED = 300;   // Начальная скорость мира (пикселей в секунду)
     const MAX_SPEED = 720;    // Максимальная скорость мира (пикселей в секунду)
     const SCORE_RATE = 10;    // Сколько очков начисляется за 1 секунду
 
-    // 3. Состояние игры, время, очки и параметры движения мира
+    // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
+    // Символ '#' — закрашенный пиксель, '.' — пустое место
+    const DINO_SPRITES = {
+      idle: [
+        '.....#####.',
+        '....##.###.',
+        '....#######',
+        '....####...',
+        '#..######..',
+        '#..#####...',
+        '##.#######.',
+        '#########..',
+        '.#######...',
+        '..#####....',
+        '..##..##...',
+        '..###.###..'
+      ],
+      run1: [
+        '.....#####.',
+        '....##.###.',
+        '....#######',
+        '....####...',
+        '#..######..',
+        '#..#####...',
+        '##.#######.',
+        '#########..',
+        '.#######...',
+        '..#####....',
+        '..##..###..',
+        '..###......'
+      ],
+      run2: [
+        '.....#####.',
+        '....##.###.',
+        '....#######',
+        '....####...',
+        '#..######..',
+        '#..#####...',
+        '##.#######.',
+        '#########..',
+        '.#######...',
+        '..#####....',
+        '..###..##..',
+        '.......###.'
+      ],
+      dead: [
+        '.....#####.',
+        '....#..###.',
+        '....#######',
+        '....####...',
+        '#..######..',
+        '#..#####...',
+        '##.#######.',
+        '#########..',
+        '.#######...',
+        '..#####....',
+        '..##..##...',
+        '..###.###..'
+      ]
+    };
+
+    // 4. Пиксельные спрайты кактусов (3 разных вида)
+    const CACTUS_SPRITES = [
+      // Маленький кактус (7×9 = 28×36 px)
+      [
+        '...#...',
+        '...#..#',
+        '#..#..#',
+        '#..#..#',
+        '#..###.',
+        '####...',
+        '...#...',
+        '...#...',
+        '...#...'
+      ],
+      // Высокий кактус (7×12 = 28×48 px)
+      [
+        '...#...',
+        '...#...',
+        '#..#...',
+        '#..#..#',
+        '#..#..#',
+        '####..#',
+        '...###.',
+        '...#...',
+        '...#...',
+        '...#...',
+        '...#...',
+        '...#...'
+      ],
+      // Двойной кактус (11×10 = 44×40 px)
+      [
+        '..#........',
+        '..#....#...',
+        '#.#....#..#',
+        '#.#.#..#..#',
+        '###.#..###.',
+        '..###..#...',
+        '..#....#...',
+        '..#....#...',
+        '..#....#...',
+        '..#....#...'
+      ]
+    ];
+
+    // 5. Состояние игры, время, очки и параметры движения мира
     let isGameOver = false;   // Флаг: закончилась ли игра
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
@@ -77,33 +183,53 @@
     let score = 0;            // Текущие очки
     let highScore = Number(localStorage.getItem('dinoHighScore')) || 0; // Рекорд из памяти браузера
 
-    // 4. Препятствия (кактусы) и таймер их появления (теперь в секундах!)
+    // 6. Препятствия (кактусы) и таймер их появления (в секундах)
     let obstacles = [];    // Список всех кактусов, которые сейчас находятся на экране
     let spawnTimer = 1.0;  // Сколько секунд осталось до появления следующего кактуса
 
-    // 5. Объект динозавра с его размерами, координатами и физикой прыжка
+    // 7. Объект динозавра с размерами, физикой прыжка и анимацией бега
     const dino = {
       x: 60,
-      width: 40,
-      height: 50,
-      y: GROUND_Y - 50, // Ставим динозавра ровно на линию земли (210 - 50 = 160)
-      vy: 0,            // Текущая вертикальная скорость (пикселей в секунду)
-      isOnGround: true, // Стоит ли динозавр на земле
+      width: DINO_SPRITES.idle[0].length * PIXEL_SIZE,  // 44 px
+      height: DINO_SPRITES.idle.length * PIXEL_SIZE,    // 48 px
+      y: GROUND_Y - DINO_SPRITES.idle.length * PIXEL_SIZE,
+      vy: 0,             // Текущая вертикальная скорость (пикселей в секунду)
+      isOnGround: true,  // Стоит ли динозавр на земле
+      animTimer: 0,      // Таймер переключения кадров бега (в секундах)
+      animFrame: 0,      // Текущий кадр бега (0 или 1)
       color: '#27ae60'
     };
+
+    // Универсальная функция рисования любого пиксельного спрайта
+    function drawSprite(sprite, x, y, pixelSize, color) {
+      ctx.fillStyle = color;
+      for (let row = 0; row < sprite.length; row++) {
+        for (let col = 0; col < sprite[row].length; col++) {
+          if (sprite[row][col] === '#') {
+            ctx.fillRect(
+              Math.round(x + col * pixelSize),
+              Math.round(y + row * pixelSize),
+              pixelSize,
+              pixelSize
+            );
+          }
+        }
+      }
+    }
 
     // Форматирование счёта в стиле 00042 (5 цифр с ведущими нулями)
     function formatScore(value) {
       return String(Math.floor(value)).padStart(5, '0');
     }
 
-    // Функция проверки столкновения двух прямоугольников (AABB)
+    // Проверка столкновения (AABB) с небольшим отступом, чтобы пустые углы спрайтов не засчитывались
     function isColliding(a, b) {
+      const padding = 6;
       return (
-        a.x < b.x + b.width &&
-        a.x + a.width > b.x &&
-        a.y < b.y + b.height &&
-        a.y + a.height > b.y
+        a.x + padding < b.x + b.width - padding &&
+        a.x + a.width - padding > b.x + padding &&
+        a.y + padding < b.y + b.height - padding &&
+        a.y + a.height - padding > b.y + padding
       );
     }
 
@@ -118,19 +244,23 @@
       dino.y = GROUND_Y - dino.height;
       dino.vy = 0;
       dino.isOnGround = true;
+      dino.animTimer = 0;
+      dino.animFrame = 0;
     }
 
-    // Функция создания нового кактуса за правым краем экрана
+    // Функция создания нового случайного кактуса за правым краем экрана
     function spawnObstacle() {
-      const width = Math.random() < 0.5 ? 20 : 30;        // Узкий или широкий кактус
-      const height = 35 + Math.floor(Math.random() * 21); // Случайная высота от 35 до 55 px
+      const sprite = CACTUS_SPRITES[Math.floor(Math.random() * CACTUS_SPRITES.length)];
+      const width = sprite[0].length * PIXEL_SIZE;
+      const height = sprite.length * PIXEL_SIZE;
 
       obstacles.push({
         x: canvas.width,
         y: GROUND_Y - height,
         width: width,
         height: height,
-        color: '#e74c3c'
+        sprite: sprite,
+        color: '#15803d'
       });
     }
 
@@ -189,6 +319,15 @@
         dino.isOnGround = true;
       }
 
+      // Переключаем кадр анимации ног каждые 0.1 секунды, пока динозавр бежит по земле
+      if (dino.isOnGround) {
+        dino.animTimer += dt;
+        if (dino.animTimer >= 0.1) {
+          dino.animTimer = 0;
+          dino.animFrame = dino.animFrame === 0 ? 1 : 0;
+        }
+      }
+
       // Отсчитываем таймер в секундах и создаём новый кактус, когда время вышло
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
@@ -235,18 +374,24 @@
       }
     }
 
-    // Функция отрисовки всех препятствий
+    // Функция отрисовки всех кактусов
     function drawObstacles() {
       for (const obstacle of obstacles) {
-        ctx.fillStyle = obstacle.color;
-        ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+        drawSprite(obstacle.sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
       }
     }
 
-    // Функция отрисовки динозавра
+    // Функция отрисовки динозавра (выбираем нужный спрайт в зависимости от состояния)
     function drawDino() {
-      ctx.fillStyle = dino.color;
-      ctx.fillRect(dino.x, dino.y, dino.width, dino.height);
+      let sprite = DINO_SPRITES.idle;
+
+      if (isGameOver) {
+        sprite = DINO_SPRITES.dead;
+      } else if (dino.isOnGround) {
+        sprite = dino.animFrame === 0 ? DINO_SPRITES.run1 : DINO_SPRITES.run2;
+      }
+
+      drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, dino.color);
     }
 
     // Функция отрисовки текущего счёта и рекорда в правом верхнем углу
