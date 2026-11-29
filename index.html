@@ -180,7 +180,7 @@
       ]
     ];
 
-    // 5. Пиксельный спрайт облака и список фоновых облаков (параллакс)
+    // 5. Пиксельный спрайт тучи и 3 слоя по размеру/оттенку (многослойный параллакс)
     const CLOUD_SPRITE = [
       '....#####....',
       '..#########..',
@@ -189,22 +189,33 @@
       '.###########.'
     ];
 
-    // Создаёт облако с заданной позицией X, случайной высотой и медленной скоростью
-    function createCloud(startX) {
+    // 3 размера туч: чем туча «дальше», тем она меньше, светлее и медленнее
+    const CLOUD_TYPES = [
+      { pixelSize: 3, color: '#e5e7eb', minSpeed: 22, maxSpeed: 32 }, // Маленькая, светлая (дальняя)
+      { pixelSize: 4, color: '#cbd5e1', minSpeed: 38, maxSpeed: 52 }, // Средняя
+      { pixelSize: 5, color: '#9ca3af', minSpeed: 55, maxSpeed: 72 }  // Крупная, темнее (ближняя)
+    ];
+
+    // Создаёт тучу выбранного типа (0 — маленькая, 1 — средняя, 2 — крупная)
+    function createCloud(startX, typeIndex) {
+      const type = CLOUD_TYPES[typeIndex];
       return {
         x: startX,
-        y: 25 + Math.floor(Math.random() * 65), // Высота в верхней части неба (25–90 px)
-        width: CLOUD_SPRITE[0].length * PIXEL_SIZE,
-        speed: 35 + Math.random() * 25,         // Медленная скорость: 35–60 px/сек
-        color: '#d1d5db'                        // Мягкий серый цвет для фона
+        y: 20 + Math.floor(Math.random() * 70),
+        pixelSize: type.pixelSize,
+        width: CLOUD_SPRITE[0].length * type.pixelSize,
+        speed: type.minSpeed + Math.random() * (type.maxSpeed - type.minSpeed),
+        color: type.color
       };
     }
 
-    // На старте сразу размещаем 3 облака по всей ширине неба
+    // Размещаем тучи от дальних (светлых) к ближним (тёмным), чтобы ближние проплывали поверх дальних
     const clouds = [
-      createCloud(140),
-      createCloud(430),
-      createCloud(710)
+      createCloud(100, 0),
+      createCloud(520, 0),
+      createCloud(290, 1),
+      createCloud(700, 1),
+      createCloud(440, 2)
     ];
 
     // 6. Состояние игры, время, очки и параметры движения мира
@@ -398,10 +409,10 @@
       }
     }
 
-    // Функция отрисовки серых облаков на фоне
+    // Функция отрисовки серых туч на фоне (у каждого слоя свой размер и оттенок)
     function drawClouds() {
       for (const cloud of clouds) {
-        drawSprite(CLOUD_SPRITE, cloud.x, cloud.y, PIXEL_SIZE, cloud.color);
+        drawSprite(CLOUD_SPRITE, cloud.x, cloud.y, cloud.pixelSize, cloud.color);
       }
     }
 
