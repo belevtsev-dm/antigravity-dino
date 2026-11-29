@@ -252,7 +252,7 @@
 
       return {
         x: startX,
-        y: GROUND_Y + 4 + Math.floor(Math.random() * 18) - Math.floor(height / 2),
+        y: GROUND_Y - height, // Камень лежит ровно на линии земли
         width: width,
         height: height,
         pixelSize: pixelSize,
