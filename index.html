@@ -80,7 +80,7 @@
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
       приседание</p>
-    <button id="muteBtn" type="button">🔊 Звук: вкл</button>
+    <button id="muteBtn" type="button">Звук: вкл</button>
   </div>
 
   <script>
@@ -413,7 +413,7 @@
 
     muteBtn.addEventListener('click', () => {
       isMuted = !isMuted;
-      muteBtn.textContent = isMuted ? '🔇 Звук: выкл' : '🔊 Звук: вкл';
+      muteBtn.textContent = isMuted ? 'Звук: выкл' : 'вук: вкл';
       muteBtn.blur(); // Убираем фокус с кнопки, чтобы Пробел не нажимал её снова
     });
 
