@@ -447,20 +447,25 @@
     // Создаёт облачко пиксельных пылинок в точке (x, y)
     function spawnDust(x, y, count, spreadBothSides = false) {
       for (let i = 0; i < count; i++) {
-        const life = 0.22 + Math.random() * 0.22; // Время жизни 0.22–0.44 сек
+        const life = spreadBothSides
+          ? 0.35 + Math.random() * 0.25   // При приземлении пыль держится дольше (0.35–0.6 сек)
+          : 0.22 + Math.random() * 0.22;  // При беге — короткий лёгкий шлейф
         const vx = spreadBothSides
-          ? (Math.random() - 0.5) * 140 - gameSpeed * 0.15
+          ? (Math.random() - 0.5) * 220 - gameSpeed * 0.2
           : -gameSpeed * 0.35 - Math.random() * 60;
+        const vy = spreadBothSides
+          ? -50 - Math.random() * 85      // Выше подлетает при ударе о землю
+          : -25 - Math.random() * 65;
 
         particles.push({
-          x: x + (Math.random() - 0.5) * 10,
-          y: y - Math.random() * 3,
+          x: x + (Math.random() - 0.5) * (spreadBothSides ? 22 : 10),
+          y: y - Math.random() * 4,
           vx: vx,
-          vy: -25 - Math.random() * 65,
-          size: 2 + Math.floor(Math.random() * 3), // Размер пылинки 2–4 px
+          vy: vy,
+          size: spreadBothSides ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 2),
           life: life,
           maxLife: life,
-          color: '#9ca3af'
+          color: spreadBothSides ? '#6b7280' : '#9ca3af'
         });
       }
     }
@@ -731,7 +736,7 @@
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
           playLandSound();
-          spawnDust(dino.x + dino.width / 2, GROUND_Y - 2, 8, true);
+          spawnDust(dino.x + dino.width / 2, GROUND_Y - 3, 14, true);
         }
       }
 
