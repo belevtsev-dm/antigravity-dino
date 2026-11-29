@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 10</title>
+  <title>Google Dino — Шаг 11</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,10 +52,9 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 10</h1>
+  <h1>Google Dino — Шаг 11</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
-  <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать
-    заново)</p>
+  <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> — приседание</p>
 
   <script>
     // 1. Получаем доступ к холсту (canvas) и его 2D-контексту для рисования
@@ -133,6 +132,26 @@
         '..######...',
         '...#...#...',
         '...##..##..'
+      ],
+      duck1: [
+        '.........####..',
+        '........######.',
+        '#.....####.#.#.',
+        '##..##########.',
+        '###########....',
+        '.########......',
+        '...#...........',
+        '...##..........'
+      ],
+      duck2: [
+        '.........####..',
+        '........######.',
+        '#.....####.#.#.',
+        '##..##########.',
+        '###########....',
+        '.########......',
+        '.......#.......',
+        '.......##......'
       ]
     };
 
@@ -302,14 +321,19 @@
       rocks.push(createRock(i * 105 + Math.floor(Math.random() * 40)));
     }
 
-    // 7. Объект динозавра с размерами, физикой прыжка и анимацией бега
+    // 9. Объект динозавра с размерами (стоя и в приседе), физикой прыжка и анимацией бега
     const dino = {
       x: 60,
-      width: DINO_SPRITES.idle[0].length * PIXEL_SIZE,  // 44 px
-      height: DINO_SPRITES.idle.length * PIXEL_SIZE,    // 48 px
+      standWidth: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
+      standHeight: DINO_SPRITES.idle.length * PIXEL_SIZE,
+      duckWidth: DINO_SPRITES.duck1[0].length * PIXEL_SIZE,
+      duckHeight: DINO_SPRITES.duck1.length * PIXEL_SIZE,
+      width: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
+      height: DINO_SPRITES.idle.length * PIXEL_SIZE,
       y: GROUND_Y - DINO_SPRITES.idle.length * PIXEL_SIZE,
       vy: 0,             // Текущая вертикальная скорость (пикселей в секунду)
       isOnGround: true,  // Стоит ли динозавр на земле
+      isDucking: false,  // Пригнулся ли динозавр
       animTimer: 0,      // Таймер переключения кадров бега (в секундах)
       animFrame: 0,      // Текущий кадр бега (0 или 1)
       color: '#27ae60'
@@ -348,6 +372,22 @@
       );
     }
 
+    // Переключает динозавра между обычным бегом и приседанием
+    function setDucking(active) {
+      dino.isDucking = active;
+
+      // Если нажали «вниз» в прыжке — ускоряем падение к земле
+      if (active && !dino.isOnGround && dino.vy < 450) {
+        dino.vy = 450;
+      }
+
+      if (dino.isOnGround) {
+        dino.width = active ? dino.duckWidth : dino.standWidth;
+        dino.height = active ? dino.duckHeight : dino.standHeight;
+        dino.y = GROUND_Y - dino.height;
+      }
+    }
+
     // Функция перезапуска игры в начальное состояние
     function restartGame() {
       isGameOver = false;
@@ -356,9 +396,9 @@
       obstacles = [];
       spawnTimer = 1.0;
       groundOffset = 0;
-      dino.y = GROUND_Y - dino.height;
       dino.vy = 0;
       dino.isOnGround = true;
+      setDucking(false);
       dino.animTimer = 0;
       dino.animFrame = 0;
     }
@@ -380,9 +420,9 @@
       });
     }
 
-    // Функция прыжка: срабатывает только когда динозавр стоит на земле
+    // Функция прыжка: срабатывает только когда динозавр стоит на земле и не присел
     function jump() {
-      if (dino.isOnGround) {
+      if (dino.isOnGround && !dino.isDucking) {
         dino.vy = JUMP_FORCE;
         dino.isOnGround = false;
       }
@@ -402,11 +442,24 @@
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         event.preventDefault(); // Запрещаем странице прокручиваться от пробела/стрелки
         handleAction();
+      } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+        event.preventDefault();
+        if (!isGameOver) {
+          setDucking(true);
+        }
+      }
+    }
+
+    // Обработчик отпускания клавиш (встаём, когда отпустили ↓ или S)
+    function handleKeyUp(event) {
+      if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+        setDucking(false);
       }
     }
 
     // Подключаем управление с клавиатуры и кликом/касанием по холсту
     document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keyup', handleKeyUp);
     canvas.addEventListener('pointerdown', handleAction);
 
     // Обновление состояния игры с учётом времени dt (в секундах с прошлого кадра)
@@ -433,6 +486,8 @@
         dino.y = groundLevel;
         dino.vy = 0;
         dino.isOnGround = true;
+        // Если игрок удерживал ↓ в воздухе — сразу переходим в присед при касании земли
+        setDucking(dino.isDucking);
       }
 
       // Переключаем кадр анимации ног каждые 0.1 секунды, пока динозавр бежит по земле
@@ -458,6 +513,7 @@
 
         if (isColliding(dino, obstacle)) {
           isGameOver = true;
+          setDucking(false);
 
           // Если побили рекорд — сохраняем его в localStorage
           const finalScore = Math.floor(score);
@@ -534,6 +590,8 @@
 
       if (isGameOver) {
         sprite = DINO_SPRITES.dead;
+      } else if (dino.isOnGround && dino.isDucking) {
+        sprite = dino.animFrame === 0 ? DINO_SPRITES.duck1 : DINO_SPRITES.duck2;
       } else if (dino.isOnGround) {
         sprite = dino.animFrame === 0 ? DINO_SPRITES.run1 : DINO_SPRITES.run2;
       }
