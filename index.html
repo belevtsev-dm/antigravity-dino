@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 6</title>
+  <title>Google Dino — Шаг 7</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 6</h1>
+  <h1>Google Dino — Шаг 7</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть (или начать заново)</p>
 
@@ -61,23 +61,25 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    // 2. Координата линии земли, константы физики и скорости
+    // 2. Координата линии земли, константы физики и скорости (теперь всё измеряется в секундах!)
     const GROUND_Y = 210;
-    const GRAVITY = 0.7;     // Сила гравитации (ускорение вниз на каждом кадре)
-    const JUMP_FORCE = -13;  // Начальный импульс прыжка вверх (отрицательный, т.к. Y растёт вниз)
-    const BASE_SPEED = 5;    // Начальная скорость мира
-    const MAX_SPEED = 12;    // Максимальная скорость, чтобы игра оставалась проходимой
+    const GRAVITY = 2520;     // Ускорение свободного падения (пикселей в секунду²)
+    const JUMP_FORCE = -780;  // Начальная скорость прыжка вверх (пикселей в секунду)
+    const BASE_SPEED = 300;   // Начальная скорость мира (пикселей в секунду)
+    const MAX_SPEED = 720;    // Максимальная скорость мира (пикселей в секунду)
+    const SCORE_RATE = 10;    // Сколько очков начисляется за 1 секунду
 
-    // 3. Состояние игры, очки и параметры движения мира
-    let isGameOver = false;  // Флаг: закончилась ли игра
+    // 3. Состояние игры, время, очки и параметры движения мира
+    let isGameOver = false;   // Флаг: закончилась ли игра
+    let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
-    let groundOffset = 0;    // Текущее смещение узора земли
-    let score = 0;           // Текущие очки (увеличиваются плавно каждый кадр)
+    let groundOffset = 0;     // Текущее смещение узора земли
+    let score = 0;            // Текущие очки
     let highScore = Number(localStorage.getItem('dinoHighScore')) || 0; // Рекорд из памяти браузера
 
-    // 4. Препятствия (кактусы) и таймер их появления
-    let obstacles = [];  // Список всех кактусов, которые сейчас находятся на экране
-    let spawnTimer = 60; // Сколько кадров осталось до появления следующего кактуса
+    // 4. Препятствия (кактусы) и таймер их появления (теперь в секундах!)
+    let obstacles = [];    // Список всех кактусов, которые сейчас находятся на экране
+    let spawnTimer = 1.0;  // Сколько секунд осталось до появления следующего кактуса
 
     // 5. Объект динозавра с его размерами, координатами и физикой прыжка
     const dino = {
@@ -85,7 +87,7 @@
       width: 40,
       height: 50,
       y: GROUND_Y - 50, // Ставим динозавра ровно на линию земли (210 - 50 = 160)
-      vy: 0,            // Текущая вертикальная скорость
+      vy: 0,            // Текущая вертикальная скорость (пикселей в секунду)
       isOnGround: true, // Стоит ли динозавр на земле
       color: '#27ae60'
     };
@@ -111,7 +113,7 @@
       score = 0;
       gameSpeed = BASE_SPEED;
       obstacles = [];
-      spawnTimer = 60;
+      spawnTimer = 1.0;
       groundOffset = 0;
       dino.y = GROUND_Y - dino.height;
       dino.vy = 0;
@@ -161,23 +163,23 @@
     document.addEventListener('keydown', handleKeyDown);
     canvas.addEventListener('pointerdown', handleAction);
 
-    // Обновление состояния игры на каждом кадре
-    function update() {
+    // Обновление состояния игры с учётом времени dt (в секундах с прошлого кадра)
+    function update(dt) {
       // Если игра окончена — останавливаем всё движение
       if (isGameOver) {
         return;
       }
 
-      // Начисляем очки и постепенно ускоряем игру каждые 100 очков
-      score += 0.15;
-      gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + Math.floor(score / 100) * 0.5);
+      // Начисляем очки и постепенно ускоряем игру каждые 100 очков (+30 px/сек)
+      score += SCORE_RATE * dt;
+      gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + Math.floor(score / 100) * 30);
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
-      groundOffset = (groundOffset - gameSpeed) % 40;
+      groundOffset = (groundOffset - gameSpeed * dt) % 40;
 
       // Применяем гравитацию к вертикальной скорости и двигаем динозавра
-      dino.vy += GRAVITY;
-      dino.y += dino.vy;
+      dino.vy += GRAVITY * dt;
+      dino.y += dino.vy * dt;
 
       // Проверяем приземление, чтобы динозавр не провалился сквозь землю
       const groundLevel = GROUND_Y - dino.height;
@@ -187,17 +189,17 @@
         dino.isOnGround = true;
       }
 
-      // Отсчитываем таймер и создаём новый кактус, когда время вышло
-      spawnTimer--;
+      // Отсчитываем таймер в секундах и создаём новый кактус, когда время вышло
+      spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnObstacle();
-        // Следующий кактус появится через случайную паузу (от 70 до 120 кадров)
-        spawnTimer = 70 + Math.floor(Math.random() * 51);
+        // Следующий кактус появится через случайную паузу (от 1.1 до 2.0 секунд)
+        spawnTimer = 1.1 + Math.random() * 0.9;
       }
 
       // Двигаем все кактусы влево и проверяем столкновение с динозавром
       for (const obstacle of obstacles) {
-        obstacle.x -= gameSpeed;
+        obstacle.x -= gameSpeed * dt;
 
         if (isColliding(dino, obstacle)) {
           isGameOver = true;
@@ -293,15 +295,23 @@
       drawGameOver();
     }
 
-    // Игровой цикл: обновляем логику -> рисуем кадр -> планируем следующий кадр
-    function gameLoop() {
-      update();
+    // Игровой цикл: считаем deltaTime -> обновляем логику -> рисуем кадр
+    function gameLoop(timestamp) {
+      if (!lastTime) {
+        lastTime = timestamp;
+      }
+
+      // Время с прошлого кадра в секундах (ограничиваем до 0.05 с на случай переключения вкладки)
+      const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+      lastTime = timestamp;
+
+      update(dt);
       render();
       requestAnimationFrame(gameLoop);
     }
 
-    // Запускаем игровой цикл
-    gameLoop();
+    // Запускаем игровой цикл через requestAnimationFrame, чтобы сразу получить timestamp
+    requestAnimationFrame(gameLoop);
   </script>
 </body>
 
