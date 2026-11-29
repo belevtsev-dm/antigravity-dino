@@ -338,6 +338,14 @@
         if (AudioContextClass) {
           // latencyHint: 'interactive' просит браузер минимизировать задержку звука
           audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+
+          // Неслышимый keep-alive сигнал: не даёт аудиокарте/Bluetooth «засыпать» в паузах
+          const silentOsc = audioCtx.createOscillator();
+          const silentGain = audioCtx.createGain();
+          silentGain.gain.value = 0.00001;
+          silentOsc.connect(silentGain);
+          silentGain.connect(audioCtx.destination);
+          silentOsc.start();
         }
       }
       if (audioCtx && audioCtx.state === 'suspended') {
@@ -357,8 +365,7 @@
       const schedule = () => {
         if (!audioCtx || audioCtx.state !== 'running') return;
 
-        // Небольшой запас +0.005 сек, чтобы короткие ноты не обрезались и не пропадали
-        const now = audioCtx.currentTime + 0.005 + delay;
+        const now = audioCtx.currentTime + delay;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
 
