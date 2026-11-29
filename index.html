@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 17</title>
+  <title>Google Dino — Шаг 18</title>
   <style>
     * {
       box-sizing: border-box;
@@ -77,7 +77,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 17</h1>
+  <h1>Google Dino — Шаг 18</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
@@ -438,10 +438,32 @@
       muteBtn.blur(); // Убираем фокус с кнопки, чтобы Пробел не нажимал её снова
     });
 
-    // 8. Препятствия (кактусы), декоративные камни и таймер спавна
+    // 8. Препятствия (кактусы), декоративные камни, частицы пыли и таймер спавна
     let obstacles = [];    // Список всех кактусов, которые сейчас находятся на экране
     let spawnTimer = 1.0;  // Сколько секунд осталось до появления следующего кактуса
     const rocks = [];      // Список декоративных камней на земле
+    let particles = [];    // Список частиц пыли из-под ног
+
+    // Создаёт облачко пиксельных пылинок в точке (x, y)
+    function spawnDust(x, y, count, spreadBothSides = false) {
+      for (let i = 0; i < count; i++) {
+        const life = 0.22 + Math.random() * 0.22; // Время жизни 0.22–0.44 сек
+        const vx = spreadBothSides
+          ? (Math.random() - 0.5) * 140 - gameSpeed * 0.15
+          : -gameSpeed * 0.35 - Math.random() * 60;
+
+        particles.push({
+          x: x + (Math.random() - 0.5) * 10,
+          y: y - Math.random() * 3,
+          vx: vx,
+          vy: -25 - Math.random() * 65,
+          size: 2 + Math.floor(Math.random() * 3), // Размер пылинки 2–4 px
+          life: life,
+          maxLife: life,
+          color: '#9ca3af'
+        });
+      }
+    }
 
     // Проверяет, не перекрывает ли объект [x, x + width] с запасом minGap ни один элемент списка
     function hasHorizontalOverlap(x, width, items, minGap, excludeItem = null) {
@@ -564,6 +586,7 @@
       lastMilestone = 0;
       gameSpeed = BASE_SPEED;
       obstacles = [];
+      particles = [];
       spawnTimer = 1.0;
       groundOffset = 0;
       dino.vy = 0;
@@ -708,6 +731,7 @@
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
           playLandSound();
+          spawnDust(dino.x + dino.width / 2, GROUND_Y - 2, 8, true);
         }
       }
 
@@ -719,6 +743,7 @@
           dino.animTimer = 0;
           dino.animFrame = dino.animFrame === 0 ? 1 : 0;
           playStepSound(dino.animFrame);
+          spawnDust(dino.x + 12, GROUND_Y - 2, 2);
         }
       }
 
@@ -777,6 +802,15 @@
           rocks[i] = createRock(canvas.width + 10 + Math.random() * 120, rocks[i]);
         }
       }
+
+      // Обновляем частицы пыли и удаляем те, чьё время жизни вышло
+      for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 180 * dt; // Лёгкая гравитация для пылинок
+        p.life -= dt;
+      }
+      particles = particles.filter(p => p.life > 0);
     }
 
     // Функция отрисовки серых туч на фоне (у каждого слоя свой размер и оттенок)
@@ -837,6 +871,17 @@
       drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, dino.color);
     }
 
+    // Функция отрисовки частиц пыли с плавным исчезновением
+    function drawParticles() {
+      ctx.save();
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      }
+      ctx.restore();
+    }
+
     // Функция отрисовки стартового сообщения до первого нажатия
     function drawStartScreen() {
       if (isStarted) {
@@ -893,6 +938,7 @@
       drawRocks();
       drawObstacles();
       drawDino();
+      drawParticles();
       drawScore();
       drawStartScreen();
       drawGameOver();
