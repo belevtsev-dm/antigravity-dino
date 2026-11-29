@@ -336,38 +336,58 @@
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         if (AudioContextClass) {
-          audioCtx = new AudioContextClass();
+          // latencyHint: 'interactive' просит браузер минимизировать задержку звука
+          audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
         }
       }
       if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume();
+        return audioCtx.resume();
       }
+      return Promise.resolve();
     }
+
+    // Прогреваем AudioContext при первом же нажатии клавиши или клике
+    document.addEventListener('keydown', initAudio, { once: true });
+    document.addEventListener('pointerdown', initAudio, { once: true });
 
     // Универсальный 8-битный синтезатор одной ноты
     function playTone(startFreq, endFreq, duration, type = 'square', volume = 0.08, delay = 0) {
       if (isMuted) return;
-      initAudio();
-      if (!audioCtx) return;
 
-      const now = audioCtx.currentTime + delay;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const schedule = () => {
+        if (!audioCtx || audioCtx.state !== 'running') return;
 
-      osc.type = type; // 'square' — классический 8-битный звук, 'sawtooth' — более резкий
-      osc.frequency.setValueAtTime(startFreq, now);
-      if (endFreq !== startFreq) {
-        osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        // Небольшой запас +0.005 сек, чтобы короткие ноты не обрезались и не пропадали
+        const now = audioCtx.currentTime + 0.005 + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc.type = type; // 'square' — классический 8-битный звук, 'sawtooth' — более резкий
+        osc.frequency.setValueAtTime(startFreq, now);
+        if (endFreq !== startFreq) {
+          osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+        }
+
+        // Плавное затухание громкости, чтобы не было щелчка в конце
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.onended = () => {
+          osc.disconnect();
+          gain.disconnect();
+        };
+        osc.start(now);
+        osc.stop(now + duration + 0.01);
+      };
+
+      const ready = initAudio();
+      if (audioCtx && audioCtx.state === 'running') {
+        schedule();
+      } else if (ready) {
+        ready.then(schedule);
       }
-
-      // Плавное затухание громкости, чтобы не было щелчка в конце
-      gain.gain.setValueAtTime(volume, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
     }
 
     function playJumpSound() {
