@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 3</title>
+  <title>Google Dino — Шаг 4</title>
   <style>
     * {
       box-sizing: border-box;
@@ -52,7 +52,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 3</h1>
+  <h1>Google Dino — Шаг 4</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <p class="hint">Нажмите <strong>Пробел</strong>, <strong>↑</strong> или кликните по полю, чтобы прыгнуть</p>
 
@@ -67,10 +67,14 @@
     const JUMP_FORCE = -13;  // Начальный импульс прыжка вверх (отрицательный, т.к. Y растёт вниз)
 
     // 3. Параметры движения мира
-    let gameSpeed = 5;    // Скорость движения земли в пикселях за кадр
+    let gameSpeed = 5;    // Скорость движения земли и препятствий в пикселях за кадр
     let groundOffset = 0; // Текущее смещение узора земли
 
-    // 4. Объект динозавра с его размерами, координатами и физикой прыжка
+    // 4. Препятствия (кактусы) и таймер их появления
+    let obstacles = [];  // Список всех кактусов, которые сейчас находятся на экране
+    let spawnTimer = 60; // Сколько кадров осталось до появления следующего кактуса
+
+    // 5. Объект динозавра с его размерами, координатами и физикой прыжка
     const dino = {
       x: 60,
       width: 40,
@@ -80,6 +84,20 @@
       isOnGround: true, // Стоит ли динозавр на земле
       color: '#27ae60'
     };
+
+    // Функция создания нового кактуса за правым краем экрана
+    function spawnObstacle() {
+      const width = Math.random() < 0.5 ? 20 : 30;               // Узкий или широкий кактус
+      const height = 35 + Math.floor(Math.random() * 21);        // Случайная высота от 35 до 55 px
+
+      obstacles.push({
+        x: canvas.width,
+        y: GROUND_Y - height,
+        width: width,
+        height: height,
+        color: '#e74c3c'
+      });
+    }
 
     // Функция прыжка: срабатывает только когда динозавр стоит на земле
     function jump() {
@@ -117,6 +135,22 @@
         dino.vy = 0;
         dino.isOnGround = true;
       }
+
+      // Отсчитываем таймер и создаём новый кактус, когда время вышло
+      spawnTimer--;
+      if (spawnTimer <= 0) {
+        spawnObstacle();
+        // Следующий кактус появится через случайную паузу (от 70 до 120 кадров)
+        spawnTimer = 70 + Math.floor(Math.random() * 51);
+      }
+
+      // Двигаем все кактусы влево
+      for (const obstacle of obstacles) {
+        obstacle.x -= gameSpeed;
+      }
+
+      // Удаляем кактусы, которые полностью уехали за левый край экрана
+      obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > 0);
     }
 
     // Функция отрисовки горизонтальной линии земли и бегущих штрихов
@@ -136,6 +170,14 @@
       }
     }
 
+    // Функция отрисовки всех препятствий
+    function drawObstacles() {
+      for (const obstacle of obstacles) {
+        ctx.fillStyle = obstacle.color;
+        ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+      }
+    }
+
     // Функция отрисовки динозавра
     function drawDino() {
       ctx.fillStyle = dino.color;
@@ -146,6 +188,7 @@
     function render() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawGround();
+      drawObstacles();
       drawDino();
     }
 
