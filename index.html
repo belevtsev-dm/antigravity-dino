@@ -218,7 +218,10 @@
       createCloud(440, 2)
     ];
 
-    // 6. Декоративные камни на земле (3 формы, 5 размеров, 5 оттенков серого, без столкновений)
+    // 6. Декоративные камни на земле (в цвет линии земли, с минимальным зазором)
+    const GROUND_COLOR = '#535353'; // Единый цвет линии земли и камней
+    const MIN_ROCK_GAP = 30;        // Минимальное расстояние (px) между камнями и кактусами
+
     const ROCK_SPRITES = [
       // Плоский камешек
       [
@@ -238,31 +241,6 @@
     ];
 
     const ROCK_SIZES = [1.5, 2, 2.5, 3, 3.5]; // 5 размеров пикселя камня
-    const ROCK_COLORS = ['#d1d5db', '#9ca3af', '#6b7280', '#4b5563', '#374151']; // 5 оттенков серого
-
-    // Создаёт декоративный камень со случайной формой, размером и оттенком серого
-    function createRock(startX) {
-      const sprite = ROCK_SPRITES[Math.floor(Math.random() * ROCK_SPRITES.length)];
-      const pixelSize = ROCK_SIZES[Math.floor(Math.random() * ROCK_SIZES.length)];
-      const color = ROCK_COLORS[Math.floor(Math.random() * ROCK_COLORS.length)];
-      const width = sprite[0].length * pixelSize;
-      const height = sprite.length * pixelSize;
-
-      return {
-        x: startX,
-        y: GROUND_Y - height, // Камень лежит ровно на линии земли
-        width: width,
-        height: height,
-        pixelSize: pixelSize,
-        sprite: sprite,
-        color: color
-      };
-    }
-
-    // Разбрасываем 10 камней вдоль всей полосы земли
-    const rocks = Array.from({ length: 10 }, (_, i) =>
-      createRock(i * 85 + Math.floor(Math.random() * 50))
-    );
 
     // 7. Состояние игры, время, очки и параметры движения мира
     let isGameOver = false;   // Флаг: закончилась ли игра
@@ -272,9 +250,57 @@
     let score = 0;            // Текущие очки
     let highScore = Number(localStorage.getItem('dinoHighScore')) || 0; // Рекорд из памяти браузера
 
-    // 6. Препятствия (кактусы) и таймер их появления (в секундах)
+    // 8. Препятствия (кактусы), декоративные камни и таймер спавна
     let obstacles = [];    // Список всех кактусов, которые сейчас находятся на экране
     let spawnTimer = 1.0;  // Сколько секунд осталось до появления следующего кактуса
+    const rocks = [];      // Список декоративных камней на земле
+
+    // Проверяет, не перекрывает ли объект [x, x + width] с запасом minGap ни один элемент списка
+    function hasHorizontalOverlap(x, width, items, minGap, excludeItem = null) {
+      for (const item of items) {
+        if (item === excludeItem) continue;
+        if (x < item.x + item.width + minGap && x + width + minGap > item.x) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Ищет ближайшую свободную координату X, где нет наложения с камнями и кактусами
+    function findFreeX(startX, width, excludeItem = null) {
+      let x = startX;
+      while (
+        hasHorizontalOverlap(x, width, rocks, MIN_ROCK_GAP, excludeItem) ||
+        hasHorizontalOverlap(x, width, obstacles, MIN_ROCK_GAP, excludeItem)
+      ) {
+        x += 20;
+      }
+      return x;
+    }
+
+    // Создаёт декоративный камень в свободном месте, цветом линии земли
+    function createRock(startX, excludeItem = null) {
+      const sprite = ROCK_SPRITES[Math.floor(Math.random() * ROCK_SPRITES.length)];
+      const pixelSize = ROCK_SIZES[Math.floor(Math.random() * ROCK_SIZES.length)];
+      const width = sprite[0].length * pixelSize;
+      const height = sprite.length * pixelSize;
+      const x = findFreeX(startX, width, excludeItem);
+
+      return {
+        x: x,
+        y: GROUND_Y - height, // Камень лежит ровно на линии земли
+        width: width,
+        height: height,
+        pixelSize: pixelSize,
+        sprite: sprite,
+        color: GROUND_COLOR
+      };
+    }
+
+    // На старте разбрасываем 8 камней вдоль земли с гарантированным зазором
+    for (let i = 0; i < 8; i++) {
+      rocks.push(createRock(i * 105 + Math.floor(Math.random() * 40)));
+    }
 
     // 7. Объект динозавра с размерами, физикой прыжка и анимацией бега
     const dino = {
@@ -342,9 +368,10 @@
       const sprite = CACTUS_SPRITES[Math.floor(Math.random() * CACTUS_SPRITES.length)];
       const width = sprite[0].length * PIXEL_SIZE;
       const height = sprite.length * PIXEL_SIZE;
+      const x = findFreeX(canvas.width, width);
 
       obstacles.push({
-        x: canvas.width,
+        x: x,
         y: GROUND_Y - height,
         width: width,
         height: height,
@@ -458,7 +485,7 @@
       for (let i = 0; i < rocks.length; i++) {
         rocks[i].x -= gameSpeed * dt;
         if (rocks[i].x + rocks[i].width < 0) {
-          rocks[i] = createRock(canvas.width + 10 + Math.random() * 120);
+          rocks[i] = createRock(canvas.width + 10 + Math.random() * 120, rocks[i]);
         }
       }
     }
@@ -475,7 +502,7 @@
       ctx.beginPath();
       ctx.moveTo(0, GROUND_Y);
       ctx.lineTo(canvas.width, GROUND_Y);
-      ctx.strokeStyle = '#535353';
+      ctx.strokeStyle = GROUND_COLOR;
       ctx.lineWidth = 2;
       ctx.stroke();
 
