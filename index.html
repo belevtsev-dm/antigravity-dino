@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 13</title>
+  <title>Google Dino — Шаг 14</title>
   <style>
     * {
       box-sizing: border-box;
@@ -77,7 +77,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 13</h1>
+  <h1>Google Dino — Шаг 14</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
@@ -92,12 +92,13 @@
 
     // 2. Координата линии земли, размер пикселя и константы физики (в секундах)
     const GROUND_Y = 210;
-    const PIXEL_SIZE = 3;     // Размер одного «пикселя» наших спрайтов (3×3 px)
-    const GRAVITY = 2520;     // Ускорение свободного падения (пикселей в секунду²)
-    const JUMP_FORCE = -780;  // Начальная скорость прыжка вверх (пикселей в секунду)
-    const BASE_SPEED = 300;   // Начальная скорость мира (пикселей в секунду)
-    const MAX_SPEED = 720;    // Максимальная скорость мира (пикселей в секунду)
-    const SCORE_RATE = 10;    // Сколько очков начисляется за 1 секунду
+    const PIXEL_SIZE = 3;             // Размер одного «пикселя» наших спрайтов (3×3 px)
+    const GRAVITY = 2520;             // Ускорение свободного падения (пикселей в секунду²)
+    const JUMP_FORCE = -780;          // Начальная скорость прыжка вверх (пикселей в секунду)
+    const BASE_SPEED = 300;           // Начальная скорость мира (пикселей в секунду)
+    const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
+    const DUCK_SPEED_MULTIPLIER = 1.25; // Ускорение игры в приседе (+25%)
+    const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -646,14 +647,16 @@
         return;
       }
 
-      // Начисляем очки, проверяем каждую пройденную сотню и ускоряем игру
+      // Начисляем очки, проверяем каждую пройденную сотню и считаем скорость игры
       score += SCORE_RATE * dt;
       const currentMilestone = Math.floor(score / 100);
       if (currentMilestone > lastMilestone) {
         lastMilestone = currentMilestone;
         playScoreSound();
       }
-      gameSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
+      const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
+      const speedBoost = dino.isOnGround && dino.isDucking ? DUCK_SPEED_MULTIPLIER : 1;
+      gameSpeed = baseCurrentSpeed * speedBoost;
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed * dt) % 40;
@@ -672,10 +675,11 @@
         setDucking(dino.isDucking);
       }
 
-      // Переключаем кадр анимации ног каждые 0.1 секунды, пока динозавр бежит по земле
+      // Переключаем кадр анимации ног (в приседе ноги перебирают чуть быстрее)
       if (dino.isOnGround) {
+        const animInterval = dino.isDucking ? 0.075 : 0.1;
         dino.animTimer += dt;
-        if (dino.animTimer >= 0.1) {
+        if (dino.animTimer >= animInterval) {
           dino.animTimer = 0;
           dino.animFrame = dino.animFrame === 0 ? 1 : 0;
         }
