@@ -424,9 +424,10 @@
     }
 
     function playLandSound() {
-      // Чуть более глубокий и громкий «бум» при приземлении после прыжка
+      // Отчётливый, чуть более громкий и плотный «туп!» при приземлении после прыжка
       if (!audioCtx || audioCtx.state !== 'running') return;
-      playTone(170, 65, 0.065, 'triangle', 0.14);
+      playTone(240, 105, 0.075, 'triangle', 0.22);
+      playTone(180, 90, 0.035, 'square', 0.05);
     }
 
     muteBtn.addEventListener('click', () => {
