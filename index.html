@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 18</title>
+  <title>Google Dino — Шаг 19</title>
   <style>
     * {
       box-sizing: border-box;
@@ -77,7 +77,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 18</h1>
+  <h1>Google Dino — Шаг 19</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
@@ -98,6 +98,7 @@
     const BASE_SPEED = 300;           // Начальная скорость мира (пикселей в секунду)
     const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
     const DUCK_SPEED_MULTIPLIER = 1.25; // Ускорение игры в приседе (+25%)
+    const BASE_DASH_OFFSET = 30;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
     const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
@@ -520,7 +521,8 @@
 
     // 9. Объект динозавра с размерами (стоя и в приседе), физикой прыжка и анимацией бега
     const dino = {
-      x: 60,
+      baseX: 60,         // Точка A (базовая позиция динозавра)
+      x: 60,             // Текущая координата X (плавно смещается к точке B при ускорении)
       standWidth: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
       standHeight: DINO_SPRITES.idle.length * PIXEL_SIZE,
       duckWidth: DINO_SPRITES.duck1[0].length * PIXEL_SIZE,
@@ -595,6 +597,7 @@
       particles = [];
       spawnTimer = 1.0;
       groundOffset = 0;
+      dino.x = dino.baseX;
       dino.vy = 0;
       dino.isOnGround = true;
       setDucking(false);
@@ -716,6 +719,12 @@
       const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
       const speedBoost = dino.isOnGround && dino.isDucking ? DUCK_SPEED_MULTIPLIER : 1;
       gameSpeed = baseCurrentSpeed * speedBoost;
+
+      // Смещение (B - A) растёт вместе со скоростью игры (от 30 px до 72 px)
+      const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
+      const targetX = (dino.isOnGround && dino.isDucking) ? dino.baseX + dashOffset : dino.baseX;
+      // Плавно сдвигаем динозавра к точке B при нажатии ↓ и возвращаем в точку A при отпускании
+      dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed * dt) % 40;
