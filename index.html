@@ -462,10 +462,11 @@
           y: y - Math.random() * 4,
           vx: vx,
           vy: vy,
-          size: spreadBothSides ? 3 + Math.floor(Math.random() * 3) : 2 + Math.floor(Math.random() * 2),
+          size: spreadBothSides ? 3 + Math.floor(Math.random() * 2) : 2 + Math.floor(Math.random() * 2),
           life: life,
           maxLife: life,
           color: spreadBothSides ? '#6b7280' : '#9ca3af'
+          // color: spreadBothSides ? 'yellow' : 'green'
         });
       }
     }
@@ -736,7 +737,7 @@
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
           playLandSound();
-          spawnDust(dino.x + dino.width / 2, GROUND_Y - 3, 14, true);
+          spawnDust(dino.x + dino.width / 2, GROUND_Y - 3, 2, true);
         }
       }
 
@@ -748,7 +749,7 @@
           dino.animTimer = 0;
           dino.animFrame = dino.animFrame === 0 ? 1 : 0;
           playStepSound(dino.animFrame);
-          spawnDust(dino.x + 12, GROUND_Y - 2, 2);
+          spawnDust(dino.x + 12, GROUND_Y - 2, 1);
         }
       }
 
