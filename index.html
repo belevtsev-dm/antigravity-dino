@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 19</title>
+  <title>Google Dino — Шаг 20</title>
   <style>
     * {
       box-sizing: border-box;
@@ -77,11 +77,11 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 19</h1>
+  <h1>Google Dino — Шаг 20</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
-      приседание</p>
+      приседание, <strong>Esc</strong> — пауза</p>
     <button id="muteBtn" type="button">Звук: вкл</button>
   </div>
 
@@ -324,6 +324,7 @@
 
     // 7. Состояние игры, время, очки и параметры движения мира
     let isStarted = false;    // Флаг: нажал ли игрок старт
+    let isPaused = false;     // Флаг: поставлена ли игра на паузу
     let isGameOver = false;   // Флаг: закончилась ли игра
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
@@ -590,6 +591,7 @@
     // Функция перезапуска игры в начальное состояние
     function restartGame() {
       isGameOver = false;
+      isPaused = false;
       score = 0;
       lastMilestone = 0;
       gameSpeed = BASE_SPEED;
@@ -662,8 +664,19 @@
       initAudio();
     }
 
+    // Включение и выключение паузы (работает только во время активной игры)
+    function togglePause() {
+      if (!isStarted || isGameOver) {
+        return;
+      }
+      isPaused = !isPaused;
+    }
+
     // Общее действие игрока: старт -> прыжок -> рестарт
     function handleAction() {
+      if (isPaused) {
+        return;
+      }
       if (!isStarted) {
         startGame();
         jump();
@@ -676,6 +689,14 @@
 
     // Обработчик нажатий клавиш
     function handleKeyDown(event) {
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        togglePause();
+        return;
+      }
+      if (isPaused) {
+        return;
+      }
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         event.preventDefault(); // Запрещаем странице прокручиваться от пробела/стрелки
         handleAction();
@@ -704,8 +725,8 @@
 
     // Обновление состояния игры с учётом времени dt (в секундах с прошлого кадра)
     function update(dt) {
-      // Пока игра не запущена или уже окончена — мир стоит на месте
-      if (!isStarted || isGameOver) {
+      // Пока игра не запущена, на паузе или уже окончена — мир стоит на месте
+      if (!isStarted || isPaused || isGameOver) {
         return;
       }
 
@@ -909,18 +930,63 @@
       ctx.fillText('Нажмите Пробел, ↑ / ↓ или кликните, чтобы начать', canvas.width / 2, canvas.height / 2 - 5);
     }
 
-    // Функция отрисовки текущего счёта и рекорда в правом верхнем углу
+    // Функция отрисовки иконки состояния (▶ игра / ⏸ пауза), рекорда HI и текущего счёта
     function drawScore() {
       ctx.font = 'bold 18px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'right';
 
+      const hiText = 'HI ' + formatScore(highScore);
+      const hiRightX = canvas.width - 95;
+
+      // Рисуем иконку состояния слева от надписи HI (когда игра запущена и не окончена)
+      if (isStarted && !isGameOver) {
+        const hiWidth = ctx.measureText(hiText).width;
+        const iconX = hiRightX - hiWidth - 22;
+        const iconY = 20;
+
+        if (isPaused) {
+          // Знак паузы (две вертикальные полоски)
+          ctx.fillStyle = '#374151';
+          ctx.fillRect(iconX, iconY, 3, 12);
+          ctx.fillRect(iconX + 6, iconY, 3, 12);
+        } else {
+          // Треугольник «Игра идёт»
+          ctx.fillStyle = '#27ae60';
+          ctx.beginPath();
+          ctx.moveTo(iconX, iconY);
+          ctx.lineTo(iconX, iconY + 12);
+          ctx.lineTo(iconX + 10, iconY + 6);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
       // Рекорд (HI) чуть светлее
       ctx.fillStyle = '#9ca3af';
-      ctx.fillText('HI ' + formatScore(highScore), canvas.width - 95, 32);
+      ctx.fillText(hiText, hiRightX, 32);
 
       // Текущий счёт
       ctx.fillStyle = '#374151';
       ctx.fillText(formatScore(score), canvas.width - 20, 32);
+    }
+
+    // Функция отрисовки экрана паузы
+    function drawPauseScreen() {
+      if (!isPaused) {
+        return;
+      }
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#374151';
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ПАУЗА', canvas.width / 2, canvas.height / 2 - 10);
+
+      ctx.fillStyle = '#6b7280';
+      ctx.font = '15px system-ui, sans-serif';
+      ctx.fillText('Нажмите Esc, чтобы продолжить', canvas.width / 2, canvas.height / 2 + 20);
     }
 
     // Функция отрисовки экрана окончания игры
@@ -954,9 +1020,10 @@
       drawObstacles();
       drawDino();
       drawParticles();
-      drawScore();
       drawStartScreen();
+      drawPauseScreen();
       drawGameOver();
+      drawScore();
     }
 
     // Игровой цикл: считаем deltaTime -> обновляем логику -> рисуем кадр
