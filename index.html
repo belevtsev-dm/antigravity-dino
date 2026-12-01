@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 20</title>
+  <title>Google Dino — Шаг 21</title>
   <style>
     * {
       box-sizing: border-box;
@@ -77,11 +77,11 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 20</h1>
+  <h1>Google Dino — Шаг 21</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
-      приседание, <strong>Esc</strong> — пауза</p>
+      приседание, <strong>←</strong> / <strong>A</strong> — тормоз, <strong>Esc</strong> — пауза</p>
     <button id="muteBtn" type="button">Звук: вкл</button>
   </div>
 
@@ -99,7 +99,10 @@
     const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
     const DUCK_SPEED_MULTIPLIER = 1.25; // Ускорение игры в приседе (+25%)
     const BASE_DASH_OFFSET = 30;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
-    const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду
+    const BRAKE_DECEL = 1100;         // Скорость торможения при удержании ← (px/сек²)
+    const ACCEL_RATE = 750;           // Скорость разгона после отпускания ← (px/сек²)
+    const PTERO_FLY_SPEED = 150;      // Собственная скорость полёта птеродактиля (летит даже когда дино стоит!)
+    const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду при базовой скорости
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -534,6 +537,7 @@
       vy: 0,             // Текущая вертикальная скорость (пикселей в секунду)
       isOnGround: true,  // Стоит ли динозавр на земле
       isDucking: false,  // Пригнулся ли динозавр
+      isBraking: false,  // Удерживает ли игрок тормоз (← / A)
       animTimer: 0,      // Таймер переключения кадров бега (в секундах)
       animFrame: 0,      // Текущий кадр бега (0 или 1)
       color: '#27ae60'
@@ -602,6 +606,7 @@
       dino.x = dino.baseX;
       dino.vy = 0;
       dino.isOnGround = true;
+      dino.isBraking = false;
       setDucking(false);
       dino.animTimer = 0;
       dino.animFrame = 0;
@@ -708,13 +713,20 @@
         if (!isGameOver) {
           setDucking(true);
         }
+      } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+        event.preventDefault();
+        if (isStarted && !isGameOver) {
+          dino.isBraking = true;
+        }
       }
     }
 
-    // Обработчик отпускания клавиш (встаём, когда отпустили ↓ или S)
+    // Обработчик отпускания клавиш
     function handleKeyUp(event) {
       if (event.code === 'ArrowDown' || event.code === 'KeyS') {
         setDucking(false);
+      } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
+        dino.isBraking = false;
       }
     }
 
@@ -730,21 +742,29 @@
         return;
       }
 
-      // Начисляем очки, проверяем каждую пройденную сотню и считаем скорость игры
-      score += SCORE_RATE * dt;
+      // Начисляем очки пропорционально скорости (когда дино стоит — очки не бегут)
+      score += SCORE_RATE * (gameSpeed / BASE_SPEED) * dt;
       const currentMilestone = Math.floor(score / 100);
       if (currentMilestone > lastMilestone) {
         lastMilestone = currentMilestone;
         playScoreSound();
       }
-      const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
-      const speedBoost = dino.isOnGround && dino.isDucking ? DUCK_SPEED_MULTIPLIER : 1;
-      gameSpeed = baseCurrentSpeed * speedBoost;
 
-      // Смещение (B - A) растёт вместе со скоростью игры (от 30 px до 72 px)
+      // Целевая скорость: 0 при торможении (←), иначе обычная скорость (с ускорением в приседе)
+      const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
+      const speedBoost = dino.isOnGround && dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
+      const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
+
+      // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
+      if (gameSpeed > targetSpeed) {
+        gameSpeed = Math.max(targetSpeed, gameSpeed - BRAKE_DECEL * dt);
+      } else if (gameSpeed < targetSpeed) {
+        gameSpeed = Math.min(targetSpeed, gameSpeed + ACCEL_RATE * dt);
+      }
+
+      // Смещение (B - A) растёт вместе со скоростью игры (при торможении возвращается в A)
       const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
-      const targetX = (dino.isOnGround && dino.isDucking) ? dino.baseX + dashOffset : dino.baseX;
-      // Плавно сдвигаем динозавра к точке B при нажатии ↓ и возвращаем в точку A при отпускании
+      const targetX = (dino.isOnGround && dino.isDucking && !dino.isBraking) ? dino.baseX + dashOffset : dino.baseX;
       dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
@@ -771,9 +791,9 @@
         }
       }
 
-      // Переключаем кадр анимации ног и играем «тук» синхронно со скоростью бега
-      if (dino.isOnGround) {
-        const animInterval = Math.max(0.055, 0.11 * (BASE_SPEED / gameSpeed));
+      // Переключаем кадр анимации ног и играем «тук» только пока динозавр реально бежит
+      if (dino.isOnGround && gameSpeed > 10) {
+        const animInterval = Math.min(0.28, Math.max(0.055, 0.11 * (BASE_SPEED / gameSpeed)));
         dino.animTimer += dt;
         if (dino.animTimer >= animInterval) {
           dino.animTimer = 0;
@@ -783,17 +803,22 @@
         }
       }
 
-      // Отсчитываем таймер в секундах и создаём новый кактус, когда время вышло
-      spawnTimer -= dt;
-      if (spawnTimer <= 0) {
-        spawnObstacle();
-        // Следующий кактус появится через случайную паузу (от 1.1 до 2.0 секунд)
-        spawnTimer = 1.1 + Math.random() * 0.9;
+      // Новые препятствия создаём только пока бежим вперёд
+      if (gameSpeed > 20) {
+        spawnTimer -= dt;
+        if (spawnTimer <= 0) {
+          spawnObstacle();
+          // Следующее препятствие появится через случайную паузу (от 1.1 до 2.0 секунд)
+          spawnTimer = 1.1 + Math.random() * 0.9;
+        }
       }
 
-      // Двигаем все препятствия (кактусы и птеродактилей) влево и проверяем столкновение
+      // Двигаем препятствия: кактусы стоят на земле (gameSpeed), а птеродактили летят сами!
       for (const obstacle of obstacles) {
-        obstacle.x -= gameSpeed * obstacle.speedMultiplier * dt;
+        const obstacleSpeed = obstacle.type === 'ptero'
+          ? gameSpeed + PTERO_FLY_SPEED
+          : gameSpeed;
+        obstacle.x -= obstacleSpeed * dt;
 
         // Анимация взмахов крыльев у птеродактиля каждые 0.18 секунды
         if (obstacle.type === 'ptero') {
@@ -806,6 +831,7 @@
 
         if (isColliding(dino, obstacle)) {
           isGameOver = true;
+          dino.isBraking = false;
           setDucking(false);
           playGameOverSound();
 
@@ -822,7 +848,7 @@
       // Удаляем препятствия, которые полностью уехали за левый край экрана
       obstacles = obstacles.filter(obstacle => obstacle.x + obstacle.width > 0);
 
-      // Плавно двигаем облака влево и переносим улетевшие обратно вправо
+      // Тучи всегда плавно плывут по небу, даже когда динозавр остановился
       for (const cloud of clouds) {
         cloud.x -= cloud.speed * dt;
         if (cloud.x + cloud.width < 0) {
@@ -899,9 +925,13 @@
       } else if (!isStarted) {
         sprite = DINO_SPRITES.idle;
       } else if (dino.isOnGround && dino.isDucking) {
-        sprite = dino.animFrame === 0 ? DINO_SPRITES.duck1 : DINO_SPRITES.duck2;
+        sprite = gameSpeed <= 10
+          ? DINO_SPRITES.duck1
+          : (dino.animFrame === 0 ? DINO_SPRITES.duck1 : DINO_SPRITES.duck2);
       } else if (dino.isOnGround) {
-        sprite = dino.animFrame === 0 ? DINO_SPRITES.run1 : DINO_SPRITES.run2;
+        sprite = gameSpeed <= 10
+          ? DINO_SPRITES.idle
+          : (dino.animFrame === 0 ? DINO_SPRITES.run1 : DINO_SPRITES.run2);
       }
 
       drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, dino.color);
