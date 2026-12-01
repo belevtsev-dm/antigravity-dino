@@ -73,6 +73,21 @@
     #muteBtn:hover {
       background-color: #f9fafb;
     }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: #374151;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle input {
+      cursor: pointer;
+      accent-color: #27ae60;
+    }
   </style>
 </head>
 
@@ -83,6 +98,10 @@
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
       приседание, <strong>←</strong> / <strong>A</strong> — тормоз, <strong>Esc</strong> — пауза</p>
     <button id="muteBtn" type="button">Звук: вкл</button>
+    <label class="toggle">
+      <input id="noCollisionToggle" type="checkbox">
+      Без столкновений
+    </label>
   </div>
 
   <script>
@@ -451,6 +470,15 @@
       isMuted = !isMuted;
       muteBtn.textContent = isMuted ? 'Звук: выкл' : 'Звук: вкл';
       muteBtn.blur(); // Убираем фокус с кнопки, чтобы Пробел не нажимал её снова
+    });
+
+    // Режим тестирования: чекбокс отключения столкновений
+    const noCollisionToggle = document.getElementById('noCollisionToggle');
+    let ignoreCollisions = false;
+
+    noCollisionToggle.addEventListener('change', () => {
+      ignoreCollisions = noCollisionToggle.checked;
+      noCollisionToggle.blur(); // Убираем фокус, чтобы Пробел не переключал чекбокс
     });
 
     // 8. Препятствия (кактусы), декоративные камни, частицы пыли и таймер спавна
@@ -859,7 +887,7 @@
           }
         }
 
-        if (isColliding(dino, obstacle)) {
+        if (!ignoreCollisions && isColliding(dino, obstacle)) {
           isGameOver = true;
           dino.isBraking = false;
           setDucking(false);
