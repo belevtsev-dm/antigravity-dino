@@ -764,27 +764,29 @@
         playScoreSound();
       }
 
-      // Целевая скорость: 0 при торможении (←), иначе обычная скорость (с сохранением ускорения в прыжке из приседа)
+      // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
       const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
-      const speedBoost = dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
-      const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
+      if (dino.isOnGround) {
+        const speedBoost = dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
+        const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
 
-      // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
-      if (gameSpeed > targetSpeed) {
-        gameSpeed = Math.max(targetSpeed, gameSpeed - BRAKE_DECEL * dt);
-      } else if (gameSpeed < targetSpeed) {
-        gameSpeed = Math.min(targetSpeed, gameSpeed + ACCEL_RATE * dt);
-      }
+        // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
+        if (gameSpeed > targetSpeed) {
+          gameSpeed = Math.max(targetSpeed, gameSpeed - BRAKE_DECEL * dt);
+        } else if (gameSpeed < targetSpeed) {
+          gameSpeed = Math.min(targetSpeed, gameSpeed + ACCEL_RATE * dt);
+        }
 
-      // Смещение (B - A) растёт вместе со скоростью игры
-      const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
-      if (dino.isBraking) {
-        // При торможении возвращаемся к A не быстрее 45% от движения земли — так динозавр никогда не «пятится назад»
-        const maxReturnStep = gameSpeed * 0.45 * dt;
-        dino.x = Math.max(dino.baseX, dino.x - maxReturnStep);
-      } else {
-        const targetX = dino.isDucking ? dino.baseX + dashOffset : dino.baseX;
-        dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
+        // Смещение (B - A) растёт вместе со скоростью игры
+        const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
+        if (dino.isBraking) {
+          // При торможении возвращаемся к A не быстрее 45% от движения земли — так динозавр никогда не «пятится назад»
+          const maxReturnStep = gameSpeed * 0.45 * dt;
+          dino.x = Math.max(dino.baseX, dino.x - maxReturnStep);
+        } else {
+          const targetX = dino.isDucking ? dino.baseX + dashOffset : dino.baseX;
+          dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
+        }
       }
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
