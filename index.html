@@ -548,6 +548,7 @@
       isOnGround: true,  // Стоит ли динозавр на земле
       isDucking: false,  // Пригнулся ли динозавр
       isBraking: false,  // Удерживает ли игрок тормоз (← / A)
+      isJumpHeld: false, // Зажата ли кнопка прыжка (Пробел / ↑)
       animTimer: 0,      // Таймер переключения кадров бега (в секундах)
       animFrame: 0,      // Текущий кадр бега (0 или 1)
       color: '#27ae60'
@@ -612,6 +613,7 @@
       dino.vy = 0;
       dino.isOnGround = true;
       dino.isBraking = false;
+      dino.isJumpHeld = false;
       setDucking(false);
       dino.animTimer = 0;
       dino.animFrame = 0;
@@ -713,8 +715,17 @@
       }
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         event.preventDefault(); // Запрещаем странице прокручиваться от пробела/стрелки
+        dino.isJumpHeld = true;
+        dino.isDucking = false;
+        dino.isBraking = false;
         handleAction();
-      } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+        return;
+      }
+      // Пока зажата кнопка прыжка — остальные кнопки движения не работают
+      if (dino.isJumpHeld) {
+        return;
+      }
+      if (event.code === 'ArrowDown' || event.code === 'KeyS') {
         event.preventDefault();
         if (!isStarted) {
           startGame();
@@ -732,7 +743,9 @@
 
     // Обработчик отпускания клавиш
     function handleKeyUp(event) {
-      if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+      if (event.code === 'Space' || event.code === 'ArrowUp') {
+        dino.isJumpHeld = false;
+      } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
         setDucking(false);
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         dino.isBraking = false;
