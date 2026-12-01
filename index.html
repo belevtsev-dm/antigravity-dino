@@ -587,11 +587,11 @@
     }
 
     // Переключает динозавра между обычным бегом и приседанием
-    function setDucking(active) {
+    function setDucking(active, isFreshPress = false) {
       dino.isDucking = active;
 
-      // Если нажали «вниз» в прыжке — ускоряем падение к земле
-      if (active && !dino.isOnGround && dino.vy < 450) {
+      // Если нажали «вниз» заново уже в прыжке — ускоряем падение к земле
+      if (active && isFreshPress && !dino.isOnGround && dino.vy < 450) {
         dino.vy = 450;
       }
 
@@ -664,9 +664,13 @@
       });
     }
 
-    // Функция прыжка: срабатывает только когда динозавр стоит на земле и не присел
+    // Функция прыжка: можно прыгать и из обычного бега, и прямо из приседа
     function jump() {
-      if (dino.isOnGround && !dino.isDucking) {
+      if (dino.isOnGround) {
+        // В прыжке выпрямляем динозавра в полный рост
+        dino.width = dino.standWidth;
+        dino.height = dino.standHeight;
+        dino.y = GROUND_Y - dino.height;
         dino.vy = JUMP_FORCE;
         dino.isOnGround = false;
         playJumpSound();
@@ -721,7 +725,7 @@
           startGame();
         }
         if (!isGameOver) {
-          setDucking(true);
+          setDucking(true, !event.repeat);
         }
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         event.preventDefault();
