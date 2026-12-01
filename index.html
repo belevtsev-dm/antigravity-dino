@@ -772,10 +772,17 @@
         gameSpeed = Math.min(targetSpeed, gameSpeed + ACCEL_RATE * dt);
       }
 
-      // Смещение (B - A) растёт вместе со скоростью игры (при торможении возвращается в A)
+      // Смещение (B - A) растёт вместе со скоростью игры
       const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
-      const targetX = (dino.isOnGround && dino.isDucking && !dino.isBraking) ? dino.baseX + dashOffset : dino.baseX;
-      dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
+      if (dino.isBraking) {
+        // При торможении возвращаем динозавра в точку A синхронно со снижением скорости до 0 (без рывка в конце)
+        const maxDuckSpeed = baseCurrentSpeed * DUCK_SPEED_MULTIPLIER;
+        const brakeRatio = maxDuckSpeed > 0 ? Math.min(1, gameSpeed / maxDuckSpeed) : 0;
+        dino.x = Math.min(dino.x, dino.baseX + dashOffset * brakeRatio);
+      } else {
+        const targetX = (dino.isOnGround && dino.isDucking) ? dino.baseX + dashOffset : dino.baseX;
+        dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
+      }
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed * dt) % 40;
