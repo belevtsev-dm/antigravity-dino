@@ -936,7 +936,7 @@
         sprite = DINO_SPRITES.idle;
       } else if (dino.isOnGround && dino.isDucking) {
         sprite = gameSpeed <= 10
-          ? DINO_SPRITES.duck1
+          ? DINO_SPRITES.duck_idle
           : (dino.animFrame === 0 ? DINO_SPRITES.duck1 : DINO_SPRITES.duck2);
       } else if (dino.isOnGround) {
         sprite = gameSpeed <= 10
