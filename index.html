@@ -764,9 +764,9 @@
         playScoreSound();
       }
 
-      // Целевая скорость: 0 при торможении (←), иначе обычная скорость (с ускорением в приседе)
+      // Целевая скорость: 0 при торможении (←), иначе обычная скорость (с сохранением ускорения в прыжке из приседа)
       const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
-      const speedBoost = dino.isOnGround && dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
+      const speedBoost = dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
       const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
 
       // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
@@ -783,7 +783,7 @@
         const maxReturnStep = gameSpeed * 0.45 * dt;
         dino.x = Math.max(dino.baseX, dino.x - maxReturnStep);
       } else {
-        const targetX = (dino.isOnGround && dino.isDucking) ? dino.baseX + dashOffset : dino.baseX;
+        const targetX = dino.isDucking ? dino.baseX + dashOffset : dino.baseX;
         dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
       }
 
