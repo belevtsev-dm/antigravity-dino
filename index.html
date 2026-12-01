@@ -586,14 +586,9 @@
       );
     }
 
-    // Переключает динозавра между обычным бегом и приседанием
-    function setDucking(active, isFreshPress = false) {
+    // Переключает динозавра между обычным бегом и приседанием (на земле)
+    function setDucking(active) {
       dino.isDucking = active;
-
-      // Если нажали «вниз» заново уже в прыжке — ускоряем падение к земле
-      if (active && isFreshPress && !dino.isOnGround && dino.vy < 450) {
-        dino.vy = 450;
-      }
 
       if (dino.isOnGround) {
         dino.width = active ? dino.duckWidth : dino.standWidth;
@@ -725,7 +720,7 @@
           startGame();
         }
         if (!isGameOver) {
-          setDucking(true, !event.repeat);
+          setDucking(true);
         }
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         event.preventDefault();
