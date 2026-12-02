@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 21</title>
+  <title>Google Dino — Шаг 22</title>
   <style>
     * {
       box-sizing: border-box;
@@ -92,7 +92,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 21</h1>
+  <h1>Google Dino — Шаг 22</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
@@ -122,6 +122,7 @@
     const ACCEL_RATE = 750;           // Скорость разгона после отпускания ← (px/сек²)
     const PTERO_FLY_SPEED = 150;      // Собственная скорость полёта птеродактиля (летит даже когда дино стоит!)
     const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду при базовой скорости
+    const gameTime = 60;              // Длительность игры в секундах (1 минута)
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -358,6 +359,8 @@
     let isStarted = false;    // Флаг: нажал ли игрок старт
     let isPaused = false;     // Флаг: поставлена ли игра на паузу
     let isGameOver = false;   // Флаг: закончилась ли игра
+    let isTimeUp = false;     // Флаг: игра завершилась по истечении времени
+    let timeLeft = gameTime;  // Сколько секунд осталось до конца раунда
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
     let groundOffset = 0;     // Текущее смещение узора земли
@@ -629,7 +632,9 @@
     // Функция перезапуска игры в начальное состояние
     function restartGame() {
       isGameOver = false;
+      isTimeUp = false;
       isPaused = false;
+      timeLeft = gameTime;
       score = 0;
       lastMilestone = 0;
       gameSpeed = BASE_SPEED;
@@ -790,6 +795,23 @@
     function update(dt) {
       // Пока игра не запущена, на паузе или уже окончена — мир стоит на месте
       if (!isStarted || isPaused || isGameOver) {
+        return;
+      }
+
+      // Отсчитываем оставшееся время раунда
+      timeLeft = Math.max(0, timeLeft - dt);
+      if (timeLeft <= 0) {
+        isGameOver = true;
+        isTimeUp = true;
+        dino.isBraking = false;
+        setDucking(false);
+        playScoreSound();
+
+        const finalScore = Math.floor(score);
+        if (finalScore > highScore) {
+          highScore = finalScore;
+          localStorage.setItem('dinoHighScore', highScore);
+        }
         return;
       }
 
@@ -993,7 +1015,7 @@
       let sprite = DINO_SPRITES.idle;
 
       if (isGameOver) {
-        sprite = DINO_SPRITES.dead;
+        sprite = isTimeUp ? DINO_SPRITES.idle : DINO_SPRITES.dead;
       } else if (!isStarted) {
         sprite = DINO_SPRITES.idle;
       } else if (dino.isOnGround && dino.isDucking) {
@@ -1018,6 +1040,21 @@
         ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
       }
       ctx.restore();
+    }
+
+    // Функция отрисовки тонкого статус-бара оставшегося времени внизу сцены (уменьшается справа налево)
+    function drawTimeBar() {
+      const barHeight = 4;
+      const barY = canvas.height - barHeight;
+      const progress = Math.max(0, timeLeft / gameTime);
+
+      // Светлая подложка на всю ширину
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(0, barY, canvas.width, barHeight);
+
+      // Полоска оставшегося времени в цвет динозавра (уменьшается справа налево)
+      ctx.fillStyle = dino.color;
+      ctx.fillRect(0, barY, canvas.width * progress, barHeight);
     }
 
     // Функция отрисовки стартового сообщения до первого нажатия
@@ -1101,11 +1138,11 @@
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Заголовок GAME OVER по центру
-      ctx.fillStyle = '#374151';
+      // Заголовок по центру: «ВРЕМЯ ВЫШЛО!» или «GAME OVER»
+      ctx.fillStyle = isTimeUp ? dino.color : '#374151';
       ctx.font = 'bold 28px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
+      ctx.fillText(isTimeUp ? 'ВРЕМЯ ВЫШЛО!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
 
       // Подсказка для перезапуска
       ctx.fillStyle = '#6b7280';
@@ -1126,6 +1163,7 @@
       drawPauseScreen();
       drawGameOver();
       drawScore();
+      drawTimeBar();
     }
 
     // Игровой цикл: считаем deltaTime -> обновляем логику -> рисуем кадр
