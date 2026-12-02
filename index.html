@@ -731,6 +731,13 @@
       }
     }
 
+    // Физическое состояние клавиш клавиатуры (какие кнопки зажаты прямо сейчас)
+    const keys = {
+      jump: false,
+      duck: false,
+      brake: false
+    };
+
     // Обработчик нажатий клавиш
     function handleKeyDown(event) {
       if (event.code === 'Escape') {
@@ -738,47 +745,41 @@
         togglePause();
         return;
       }
-      if (isPaused) {
-        return;
-      }
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         event.preventDefault(); // Запрещаем странице прокручиваться от пробела/стрелки
-        dino.isJumpHeld = true;
-        dino.isDucking = false;
-        dino.isBraking = false;
-        handleAction();
-        return;
-      }
-      // Пока зажата кнопка прыжка — остальные кнопки движения не работают
-      if (dino.isJumpHeld) {
-        return;
-      }
-      if (event.code === 'ArrowDown' || event.code === 'KeyS') {
-        event.preventDefault();
-        if (!isStarted) {
-          startGame();
+        keys.jump = true;
+        if (!isPaused) {
+          handleAction();
         }
-        if (!isGameOver) {
-          setDucking(true);
+      } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+        event.preventDefault();
+        keys.duck = true;
+        if (!isPaused && !isStarted) {
+          startGame();
         }
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         event.preventDefault();
-        if (isStarted && !isGameOver) {
-          dino.isBraking = true;
-        }
+        keys.brake = true;
       }
     }
 
     // Обработчик отпускания клавиш
     function handleKeyUp(event) {
       if (event.code === 'Space' || event.code === 'ArrowUp') {
-        dino.isJumpHeld = false;
+        keys.jump = false;
       } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
-        setDucking(false);
+        keys.duck = false;
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
-        dino.isBraking = false;
+        keys.brake = false;
       }
     }
+
+    // Сбрасываем клавиши при потере фокуса окна, чтобы ни одна кнопка не «залипла»
+    window.addEventListener('blur', () => {
+      keys.jump = false;
+      keys.duck = false;
+      keys.brake = false;
+    });
 
     // Подключаем управление с клавиатуры и кликом/касанием по холсту
     document.addEventListener('keydown', handleKeyDown);
@@ -791,6 +792,12 @@
       if (!isStarted || isPaused || isGameOver) {
         return;
       }
+
+      // Синхронизируем состояние динозавра с физически зажатыми клавишами
+      // Пока зажата кнопка прыжка — приседание и тормоз заблокированы
+      dino.isJumpHeld = keys.jump;
+      dino.isBraking = !keys.jump && keys.brake;
+      setDucking(!keys.jump && keys.duck);
 
       // Начисляем очки пропорционально скорости (когда дино стоит — очки не бегут)
       score += SCORE_RATE * (gameSpeed / BASE_SPEED) * dt;
@@ -839,7 +846,7 @@
         dino.y = groundLevel;
         dino.vy = 0;
         dino.isOnGround = true;
-        // Если игрок удерживал ↓ в воздухе — сразу переходим в присед при касании земли
+        // Если игрок удерживал ↓ в воздухе (и не держит прыжок) — сразу переходим в присед
         setDucking(dino.isDucking);
 
         if (wasInAir) {
