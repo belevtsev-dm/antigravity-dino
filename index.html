@@ -827,7 +827,9 @@
           const maxReturnStep = gameSpeed * 0.45 * dt;
           dino.x = Math.max(dino.baseX, dino.x - maxReturnStep);
         } else {
-          const targetX = dino.isDucking ? dino.baseX + dashOffset : dino.baseX;
+          // Сдвигаем к точке B пропорционально текущей скорости, чтобы дино не «скользил» вперёд с места
+          const speedFactor = baseCurrentSpeed > 0 ? Math.min(1, gameSpeed / baseCurrentSpeed) : 0;
+          const targetX = dino.isDucking ? dino.baseX + dashOffset * speedFactor : dino.baseX;
           dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
         }
       }
@@ -863,7 +865,7 @@
 
       // Переключаем кадр анимации ног и играем «тук» только пока бежим и не тормозим
       if (dino.isOnGround && !dino.isBraking && gameSpeed > 10) {
-        const animInterval = Math.min(0.28, Math.max(0.055, 0.11 * (BASE_SPEED / gameSpeed)));
+        const animInterval = Math.min(0.14, Math.max(0.055, 0.11 * (BASE_SPEED / gameSpeed)));
         dino.animTimer += dt;
         if (dino.animTimer >= animInterval) {
           dino.animTimer = 0;
