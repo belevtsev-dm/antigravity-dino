@@ -148,8 +148,8 @@
     </div>
   </div>
   <div class="controls">
-    <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
-      приседание, <strong>←</strong> / <strong>A</strong> — тормоз, <strong>Esc</strong> — пауза</p>
+    <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>→</strong> / <strong>D</strong> —
+      приседание и ускорение, <strong>←</strong> / <strong>A</strong> — тормоз, <strong>Esc</strong> — пауза</p>
     <button id="muteBtn" type="button">Звук: вкл</button>
     <label class="toggle">
       <input id="noCollisionToggle" type="checkbox">
@@ -839,7 +839,7 @@
         if (!isPaused) {
           handleAction();
         }
-      } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+      } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
         event.preventDefault();
         keys.duck = true;
         if (!isPaused && !isStarted) {
@@ -855,7 +855,7 @@
     function handleKeyUp(event) {
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         keys.jump = false;
-      } else if (event.code === 'ArrowDown' || event.code === 'KeyS') {
+      } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
         keys.duck = false;
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         keys.brake = false;
@@ -1217,7 +1217,7 @@
       ctx.fillStyle = '#4b5563';
       ctx.font = '600 18px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Нажмите Пробел, ↑ / ↓ или кликните, чтобы начать', canvas.width / 2, canvas.height / 2 - 5);
+      ctx.fillText('Нажмите Пробел, ↑ / → или кликните, чтобы начать', canvas.width / 2, canvas.height / 2 - 5);
     }
 
     // Функция отрисовки иконки состояния (▶ игра / ⏸ пауза), рекорда HI и текущего счёта
