@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 25</title>
+  <title>Google Dino — Шаг 26</title>
   <style>
     * {
       box-sizing: border-box;
@@ -139,7 +139,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 25</h1>
+  <h1>Google Dino — Шаг 26</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -176,8 +176,9 @@
     const PTERO_FLY_SPEED = 150;      // Собственная скорость полёта птеродактиля (летит даже когда дино стоит!)
     const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду при базовой скорости
     const gameTime = 60;              // Длительность игры в секундах (1 минута)
-    const PTERO_JUMP_BONUS = 20;      // Бонусные очки за прыжок над птеродактилем
+    const PTERO_JUMP_BONUS = 20;      // Бонусные очки за прыжок над чёрным птеродактилем
     const PTERO_DUCK_BONUS = 40;      // Бонусные очки за пробегание в приседе под зелёным птеродактилем
+    const PTERO_PENALTY = 50;         // Штраф за пробег под чёрным или прыжок над зелёным птеродактилем
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -511,6 +512,12 @@
       if (isBig) {
         playTone(1046, 1046, 0.14, 'square', 0.07, 0.19);
       }
+    }
+
+    function playPenaltySound() {
+      // Короткий нисходящий сигнал штрафа (-50)
+      playTone(310, 250, 0.08, 'sawtooth', 0.06, 0);
+      playTone(220, 160, 0.12, 'sawtooth', 0.06, 0.08);
     }
 
     function playGameOverSound() {
@@ -1045,26 +1052,40 @@
           break;
         }
 
-        // Бонусы за птеродактиля (засчитывается один раз за каждого):
-        // +20 за прыжок НАД птеродактилем, +40 за проскок в приседе ПОД зелёным (altitude === 22)
+        // Бонусы и штрафы за птеродактиля (засчитывается один раз за каждого):
+        // Чёрный: прыжок НАД ним (+20), пробег ПОД ним (-50)
+        // Зелёный: пробег в приседе ПОД ним (+40), прыжок НАД ним (-50)
         if (obstacle.type === 'ptero' && !obstacle.bonusAwarded) {
           const isHorizontallyAligned =
             dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
 
           if (isHorizontallyAligned) {
+            const isGreenPtero = obstacle.altitude === 22;
             const isAbovePtero = !dino.isOnGround && dino.y + dino.height <= obstacle.y + 8;
-            const isDuckingUnderGreen = obstacle.altitude === 22 && dino.isOnGround && dino.isDucking;
+            const isBelowPtero = dino.y >= obstacle.y + obstacle.height - 8;
+            const textX = obstacle.x + obstacle.width / 2;
+            const textY = obstacle.y - 6;
 
-            if (isAbovePtero) {
+            if (isAbovePtero && !isGreenPtero) {
               obstacle.bonusAwarded = true;
               score += PTERO_JUMP_BONUS;
               playBonusSound(false);
-              spawnFloatingText('+' + PTERO_JUMP_BONUS, obstacle.x + obstacle.width / 2, obstacle.y - 6);
-            } else if (isDuckingUnderGreen) {
+              spawnFloatingText('+' + PTERO_JUMP_BONUS, textX, textY);
+            } else if (isAbovePtero && isGreenPtero) {
+              obstacle.bonusAwarded = true;
+              score = Math.max(0, score - PTERO_PENALTY);
+              playPenaltySound();
+              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171');
+            } else if (isBelowPtero && isGreenPtero && dino.isDucking) {
               obstacle.bonusAwarded = true;
               score += PTERO_DUCK_BONUS;
               playBonusSound(true);
-              spawnFloatingText('+' + PTERO_DUCK_BONUS, obstacle.x + obstacle.width / 2, obstacle.y - 6, '#16a34a');
+              spawnFloatingText('+' + PTERO_DUCK_BONUS, textX, textY, '#16a34a');
+            } else if (isBelowPtero && !isGreenPtero) {
+              obstacle.bonusAwarded = true;
+              score = Math.max(0, score - PTERO_PENALTY);
+              playPenaltySound();
+              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171');
             }
           }
         }
