@@ -55,7 +55,7 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 6px;
+      gap: 32px;
       flex-shrink: 0;
     }
 
@@ -85,14 +85,9 @@
     }
 
     .ctrl-btn:hover {
-      background-color: #f9fafb;
-      border-color: #9ca3af;
-    }
-
-    .ctrl-btn:active {
       background-color: #ecfdf5;
       border-color: #27ae60;
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
 
     .controls {
@@ -874,41 +869,29 @@
       keys.brake = false;
     });
 
-    // Подключаем кнопки управления мышкой справа от холста (▲ — прыжок, ▼ — пробег в приседе)
+    // Подключаем кнопки управления наведением мыши справа от холста (▲ — прыжок, ▼ — пробег в приседе)
     const jumpBtn = document.getElementById('jumpBtn');
     const duckBtn = document.getElementById('duckBtn');
 
-    jumpBtn.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      keys.jump = true;
+    // Используем mouseenter (аналог onmouseover, но не срабатывает повторно на дочернем <span>):
+    // при наведении динозавр прыгает один раз; для нового прыжка нужно увести курсор и навести снова
+    jumpBtn.addEventListener('mouseenter', () => {
       if (!isPaused) {
         handleAction();
       }
-      jumpBtn.blur();
     });
 
-    const releaseJumpBtn = () => {
-      keys.jump = false;
-    };
-    jumpBtn.addEventListener('pointerup', releaseJumpBtn);
-    jumpBtn.addEventListener('pointerleave', releaseJumpBtn);
-    jumpBtn.addEventListener('pointercancel', releaseJumpBtn);
-
-    duckBtn.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
+    // На кнопке ▼ динозавр бежит в приседе, пока курсор находится внутри кнопки
+    duckBtn.addEventListener('mouseenter', () => {
       keys.duck = true;
       if (!isPaused && !isStarted) {
         startGame();
       }
-      duckBtn.blur();
     });
 
-    const releaseDuckBtn = () => {
+    duckBtn.addEventListener('mouseleave', () => {
       keys.duck = false;
-    };
-    duckBtn.addEventListener('pointerup', releaseDuckBtn);
-    duckBtn.addEventListener('pointerleave', releaseDuckBtn);
-    duckBtn.addEventListener('pointercancel', releaseDuckBtn);
+    });
 
     // Подключаем управление с клавиатуры и кликом/касанием по холсту
     document.addEventListener('keydown', handleKeyDown);
