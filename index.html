@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Клон игры Google Dino на чистом JavaScript — пошаговая разработка">
-  <title>Google Dino — Шаг 23</title>
+  <title>Google Dino — Шаг 24</title>
   <style>
     * {
       box-sizing: border-box;
@@ -92,7 +92,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 23</h1>
+  <h1>Google Dino — Шаг 24</h1>
   <canvas id="gameCanvas" width="800" height="250"></canvas>
   <div class="controls">
     <p class="hint"><strong>Пробел</strong> / <strong>↑</strong> — прыжок, <strong>↓</strong> / <strong>S</strong> —
@@ -124,6 +124,7 @@
     const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду при базовой скорости
     const gameTime = 60;              // Длительность игры в секундах (1 минута)
     const PTERO_JUMP_BONUS = 20;      // Бонусные очки за прыжок над птеродактилем
+    const PTERO_DUCK_BONUS = 40;      // Бонусные очки за пробегание в приседе под зелёным птеродактилем
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -449,11 +450,14 @@
       playTone(880, 880, 0.14, 'square', 0.07, 0.09);
     }
 
-    function playBonusSound() {
-      // Радостный 3-нотный 8-битный аккорд за прыжок над птеродактилем (+20)
+    function playBonusSound(isBig = false) {
+      // Радостный 8-битный аккорд за бонус (+20 — 3 ноты, +40 — 4 ноты с высоким финалом!)
       playTone(523, 523, 0.06, 'square', 0.06, 0);
       playTone(659, 659, 0.06, 'square', 0.06, 0.06);
-      playTone(784, 784, 0.12, 'square', 0.07, 0.12);
+      playTone(784, 784, 0.09, 'square', 0.07, 0.12);
+      if (isBig) {
+        playTone(1046, 1046, 0.14, 'square', 0.07, 0.19);
+      }
     }
 
     function playGameOverSound() {
@@ -684,6 +688,7 @@
         const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
         const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
         const altitude = PTERO_ALTITUDES[Math.floor(Math.random() * PTERO_ALTITUDES.length)];
+        const isMiddlePtero = altitude === 22; // Средний птеродактиль: можно и перепрыгнуть, и проскочить снизу!
 
         obstacles.push({
           type: 'ptero',
@@ -691,12 +696,13 @@
           y: GROUND_Y - height - altitude,
           width: width,
           height: height,
+          altitude: altitude,
           frames: PTERO_SPRITES,
           animTimer: 0,
           animFrame: 0,
-          jumpedOver: false,    // Начислили ли уже бонус +20 за прыжок над этим птеродактилем
+          bonusAwarded: false,  // Начислили ли уже бонус (+20 или +40) за этого птеродактиля
           speedMultiplier: 1.1, // Летит чуть быстрее скорости земли
-          color: '#475569'
+          color: isMiddlePtero ? '#27ae60' : '#475569'
         });
         return;
       }
@@ -962,17 +968,27 @@
           break;
         }
 
-        // Бонус +20 очков за прыжок НАД птеродактилем (засчитывается один раз за каждого)
-        if (obstacle.type === 'ptero' && !obstacle.jumpedOver && !dino.isOnGround) {
+        // Бонусы за птеродактиля (засчитывается один раз за каждого):
+        // +20 за прыжок НАД птеродактилем, +40 за проскок в приседе ПОД зелёным (altitude === 22)
+        if (obstacle.type === 'ptero' && !obstacle.bonusAwarded) {
           const isHorizontallyAligned =
             dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
-          const isAbovePtero = dino.y + dino.height <= obstacle.y + 8;
 
-          if (isHorizontallyAligned && isAbovePtero) {
-            obstacle.jumpedOver = true;
-            score += PTERO_JUMP_BONUS;
-            playBonusSound();
-            spawnFloatingText('+' + PTERO_JUMP_BONUS, obstacle.x + obstacle.width / 2, obstacle.y - 6);
+          if (isHorizontallyAligned) {
+            const isAbovePtero = !dino.isOnGround && dino.y + dino.height <= obstacle.y + 8;
+            const isDuckingUnderGreen = obstacle.altitude === 22 && dino.isOnGround && dino.isDucking;
+
+            if (isAbovePtero) {
+              obstacle.bonusAwarded = true;
+              score += PTERO_JUMP_BONUS;
+              playBonusSound(false);
+              spawnFloatingText('+' + PTERO_JUMP_BONUS, obstacle.x + obstacle.width / 2, obstacle.y - 6);
+            } else if (isDuckingUnderGreen) {
+              obstacle.bonusAwarded = true;
+              score += PTERO_DUCK_BONUS;
+              playBonusSound(true);
+              spawnFloatingText('+' + PTERO_DUCK_BONUS, obstacle.x + obstacle.width / 2, obstacle.y - 6, '#16a34a');
+            }
           }
         }
       }
