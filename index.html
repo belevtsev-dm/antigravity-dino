@@ -563,28 +563,15 @@
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
-    // Варианты полупарабол с ветвями строго вверх — каждая случайно летит влево или вправо
-    const FLOATING_PARABOLAS = [
-      { vx: 30,  vy: -15, accelY: -150 }, // Крутая узкая парабола вверх
-      { vx: 55,  vy: -10, accelY: -130 }, // Средняя парабола вверх
-      { vx: 80,  vy: -5,  accelY: -110 }, // Широкая парабола вверх
-      { vx: 105, vy: 0,   accelY: -95  }  // Плавная пологая парабола вверх
-    ];
-
-    // Создаёт всплывающую надпись, которая уходит вбок и загибается по параболе строго вверх
+    // Создаёт всплывающую надпись, которая плавно летит вверх и исчезает
     function spawnFloatingText(text, x, y, color = '#27ae60') {
-      const preset = FLOATING_PARABOLAS[Math.floor(Math.random() * FLOATING_PARABOLAS.length)];
-      const dir = Math.random() < 0.5 ? -1 : 1; // Случайно влево (-1) или вправо (+1)
-
       floatingTexts.push({
         text: text,
         x: x,
         y: y,
-        vx: preset.vx * dir,    // Горизонтальная скорость (влево или вправо)
-        vy: preset.vy,          // Начальная вертикальная скорость вверх
-        accelY: preset.accelY,  // Ускорение вверх (< 0) — загибает ветвь параболы вверх
-        life: 1.0,              // Время жизни в секундах
-        maxLife: 1.0,
+        vy: -55,      // Скорость всплытия вверх (px/сек)
+        life: 0.9,    // Время жизни в секундах
+        maxLife: 0.9,
         color: color
       });
     }
@@ -1133,11 +1120,9 @@
       }
       particles = particles.filter(p => p.life > 0);
 
-      // Обновляем всплывающие надписи (+20 / +40 / -50): летят по случайной параболе ветвью вверх
+      // Обновляем всплывающие надписи (+20 / +40 / -50) и удаляем исчезнувшие
       for (const item of floatingTexts) {
-        item.x += item.vx * dt;
         item.y += item.vy * dt;
-        item.vy += item.accelY * dt; // Ускоряет подъём — загибает траекторию в параболу вверх
         item.life -= dt;
       }
       floatingTexts = floatingTexts.filter(item => item.life > 0);
