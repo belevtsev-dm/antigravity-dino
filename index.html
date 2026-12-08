@@ -564,17 +564,17 @@
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
-    const FLOATING_UP_SPEED = 75; // Скорость всплытия очков вверх (px/сек)
+    const FLOATING_UP_SPEED = 75; // Базовая скорость всплытия очков вверх (px/сек)
 
-    // Создаёт всплывающую надпись: летит вверх и влево со скоростью птеродактиля (vx)
-    function spawnFloatingText(text, x, y, color = '#27ae60', vx = 0) {
+    // Создаёт всплывающую надпись с начальной скоростью (vx, vy), заданной от скорости птеродактиля
+    function spawnFloatingText(text, x, y, color = '#27ae60', vx = 0, vy = -FLOATING_UP_SPEED) {
       floatingTexts.push({
         text: text,
         x: x,
         y: y,
-        vx: vx,                 // Горизонтальная скорость (как у птеродактиля)
-        vy: -FLOATING_UP_SPEED, // Скорость всплытия вверх
-        life: 0.9,              // Время жизни в секундах
+        vx: vx,    // Начальная горизонтальная скорость (от скорости птеродактиля)
+        vy: vy,    // Начальная вертикальная скорость вверх (от скорости птеродактиля)
+        life: 0.9, // Время жизни в секундах
         maxLife: 0.9,
         color: color
       });
@@ -1071,27 +1071,28 @@
             const textY = obstacle.y - 6;
 
             const textVx = -obstacleSpeed * 0.12;
+            const textVy = -obstacleSpeed * 0.17;
 
             if (isAbovePtero && !isGreenPtero) {
               obstacle.bonusAwarded = true;
               score += PTERO_JUMP_BONUS;
               playBonusSound(false);
-              spawnFloatingText('+' + PTERO_JUMP_BONUS, textX, textY, '#27ae60', textVx);
+              spawnFloatingText('+' + PTERO_JUMP_BONUS, textX, textY, '#27ae60', textVx, textVy);
             } else if (isAbovePtero && isGreenPtero) {
               obstacle.bonusAwarded = true;
               score = Math.max(0, score - PTERO_PENALTY);
               playPenaltySound();
-              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx);
+              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx, textVy);
             } else if (isBelowPtero && isGreenPtero && dino.isDucking) {
               obstacle.bonusAwarded = true;
               score += PTERO_DUCK_BONUS;
               playBonusSound(true);
-              spawnFloatingText('+' + PTERO_DUCK_BONUS, textX, textY, '#16a34a', textVx);
+              spawnFloatingText('+' + PTERO_DUCK_BONUS, textX, textY, '#16a34a', textVx, textVy);
             } else if (isBelowPtero && !isGreenPtero) {
               obstacle.bonusAwarded = true;
               score = Math.max(0, score - PTERO_PENALTY);
               playPenaltySound();
-              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx);
+              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx, textVy);
             }
           }
         }
