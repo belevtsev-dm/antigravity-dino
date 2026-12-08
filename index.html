@@ -1129,7 +1129,7 @@
         item.y += item.vy * dt;
         const progress = item.age / item.maxLife;
         const amplitude = 22 * progress; // Амплитуда растёт от 0 до 22 px
-        item.x = item.baseX + Math.sin(item.age * 14 + item.phase) * amplitude;
+        item.x = item.baseX + Math.sin(item.age * 6.5 + item.phase) * amplitude;
         item.life -= dt;
       }
       floatingTexts = floatingTexts.filter(item => item.life > 0);
