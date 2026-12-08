@@ -144,7 +144,8 @@
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
       <button id="jumpBtn" class="ctrl-btn" type="button" title="Прыжок" aria-label="Прыжок"><span>▲</span></button>
-      <button id="duckBtn" class="ctrl-btn" type="button" title="Пробег / Приседание" aria-label="Пробег в приседе"><span>▼</span></button>
+      <button id="duckBtn" class="ctrl-btn" type="button" title="Пробег / Приседание"
+        aria-label="Пробег в приседе"><span>▼</span></button>
     </div>
   </div>
   <div class="controls">
@@ -1069,7 +1070,7 @@
             const textX = obstacle.x + obstacle.width / 2;
             const textY = obstacle.y - 6;
 
-            const textVx = -obstacleSpeed * 0.5;
+            const textVx = -obstacleSpeed * 0.12;
 
             if (isAbovePtero && !isGreenPtero) {
               obstacle.bonusAwarded = true;
