@@ -563,17 +563,18 @@
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
-    // Создаёт всплывающую надпись, которая плавно летит вверх влево или вправо и исчезает
+    // Создаёт всплывающую надпись, которая летит вверх, покачиваясь влево-вправо с ростом амплитуды
     function spawnFloatingText(text, x, y, color = '#27ae60') {
-      const direction = Math.random() < 0.5 ? -1 : 1; // Случайно выбираем сторону: влево (-1) или вправо (+1)
       floatingTexts.push({
         text: text,
+        baseX: x,                                  // Центральная ось, вокруг которой качается текст
         x: x,
         y: y,
-        vx: direction * (50 + Math.random() * 80), // Заметный разлёт влево или вправо (50–130 px/сек)
-        vy: -55 - Math.random() * 25,              // Скорость всплытия вверх (px/сек)
-        life: 0.9,                                 // Время жизни в секундах
-        maxLife: 0.9,
+        vy: -55,                                   // Скорость всплытия вверх (px/сек)
+        age: 0,                                    // Сколько секунд уже летит надпись
+        phase: Math.random() < 0.5 ? 0 : Math.PI,  // Начальная сторона качания (влево или вправо)
+        life: 1.0,                                 // Время жизни в секундах
+        maxLife: 1.0,
         color: color
       });
     }
@@ -1122,10 +1123,13 @@
       }
       particles = particles.filter(p => p.life > 0);
 
-      // Обновляем всплывающие надписи (+20 / +40 / -50) и удаляем исчезнувшие
+      // Обновляем всплывающие надписи (+20 / +40 / -50): качаются влево-вправо с ростом амплитуды
       for (const item of floatingTexts) {
-        item.x += item.vx * dt;
+        item.age += dt;
         item.y += item.vy * dt;
+        const progress = item.age / item.maxLife;
+        const amplitude = 22 * progress; // Амплитуда растёт от 0 до 22 px
+        item.x = item.baseX + Math.sin(item.age * 14 + item.phase) * amplitude;
         item.life -= dt;
       }
       floatingTexts = floatingTexts.filter(item => item.life > 0);
