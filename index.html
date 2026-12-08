@@ -971,13 +971,13 @@
         const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
         const maxReturnStep = gameSpeed * RETURN_SPEED_RATIO * dt; // Возврат к A не быстрее доли от скорости земли
         if (dino.isBraking) {
-          // Синхронизируем возврат в точку A с оставшимся временем торможения земли —
-          // скорость возврата плавно гаснет до 0 ровно в тот момент, когда останавливается земля
+          // Возвращаем динозавра в точку A с опережением по кубической кривой (3.5):
+          // он плавно доходит до A и останавливается чуть раньше, чем полностью замирает земля
           const timeToStop = gameSpeed / BRAKE_DECEL;
           if (timeToStop <= 0) {
             dino.x = dino.baseX;
           } else {
-            dino.x += (dino.baseX - dino.x) * Math.min(1, (1.5 * dt) / timeToStop);
+            dino.x += (dino.baseX - dino.x) * Math.min(1, (3.5 * dt) / timeToStop);
           }
         } else if (dino.isDucking) {
           // При разгоне в приседе двигаемся только вперёд к точке B (никогда не откатываемся назад после тормоза)
