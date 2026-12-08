@@ -171,6 +171,7 @@
     const BASE_SPEED = 300;           // Начальная скорость мира (пикселей в секунду)
     const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
     const DUCK_SPEED_MULTIPLIER = 1.25; // Ускорение игры в приседе (+25%)
+    const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const BASE_DASH_OFFSET = 30;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
     const BRAKE_DECEL = 1100;         // Скорость торможения при удержании ← (px/сек²)
     const ACCEL_RATE = 750;           // Скорость разгона после отпускания ← (px/сек²)
@@ -974,8 +975,11 @@
         }
       }
 
+      // В прыжке слегка ускоряем прокрутку мира (+12%), чтобы компенсировать зрительную иллюзию замедления
+      const worldSpeed = dino.isOnGround ? gameSpeed : gameSpeed * JUMP_SPEED_MULTIPLIER;
+
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
-      groundOffset = (groundOffset - gameSpeed * dt) % 40;
+      groundOffset = (groundOffset - worldSpeed * dt) % 40;
 
       // Применяем гравитацию к вертикальной скорости и двигаем динозавра
       dino.vy += GRAVITY * dt;
@@ -1025,11 +1029,11 @@
         }
       }
 
-      // Двигаем препятствия: кактусы стоят на земле (gameSpeed), а птеродактили летят сами!
+      // Двигаем препятствия: кактусы стоят на земле (worldSpeed), а птеродактили летят сами!
       for (const obstacle of obstacles) {
         const obstacleSpeed = obstacle.type === 'ptero'
-          ? gameSpeed + PTERO_FLY_SPEED
-          : gameSpeed;
+          ? worldSpeed + PTERO_FLY_SPEED
+          : worldSpeed;
         obstacle.x -= obstacleSpeed * dt;
 
         // Анимация взмахов крыльев у птеродактиля каждые 0.18 секунды
@@ -1112,7 +1116,7 @@
 
       // Двигаем камни вместе с землёй и пересоздаём уехавшие за левый край
       for (let i = 0; i < rocks.length; i++) {
-        rocks[i].x -= gameSpeed * dt;
+        rocks[i].x -= worldSpeed * dt;
         if (rocks[i].x + rocks[i].width < 0) {
           rocks[i] = createRock(canvas.width + 10 + Math.random() * 120, rocks[i]);
         }
