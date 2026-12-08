@@ -563,17 +563,14 @@
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
-    // Создаёт всплывающую надпись, которая летит вверх, покачиваясь влево-вправо с ростом амплитуды
+    // Создаёт всплывающую надпись, которая плавно поднимается строго вверх и исчезает
     function spawnFloatingText(text, x, y, color = '#27ae60') {
       floatingTexts.push({
         text: text,
-        baseX: x,                                  // Центральная ось, вокруг которой качается текст
         x: x,
         y: y,
-        vy: -55,                                   // Скорость всплытия вверх (px/сек)
-        age: 0,                                    // Сколько секунд уже летит надпись
-        phase: Math.random() < 0.5 ? 0 : Math.PI,  // Начальная сторона качания (влево или вправо)
-        life: 1.0,                                 // Время жизни в секундах
+        vy: -55,      // Скорость всплытия строго вверх (px/сек)
+        life: 1.0,    // Время жизни в секундах
         maxLife: 1.0,
         color: color
       });
@@ -1123,15 +1120,9 @@
       }
       particles = particles.filter(p => p.life > 0);
 
-      // Обновляем всплывающие надписи (+20 / +40 / -50): качаются влево-вправо с ростом амплитуды
+      // Обновляем всплывающие надписи (+20 / +40 / -50): плавно всплывают строго вверх
       for (const item of floatingTexts) {
-        item.age += dt;
         item.y += item.vy * dt;
-        const progress = item.age / item.maxLife;
-        const direction = item.phase === 0 ? 1 : -1;
-        // Четверть волны (0 -> π/2) за первую половину времени, затем ровный подъём вверх
-        const waveAngle = Math.min(1, progress * 2) * (Math.PI / 2);
-        item.x = item.baseX + direction * Math.sin(waveAngle) * 36;
         item.life -= dt;
       }
       floatingTexts = floatingTexts.filter(item => item.life > 0);
