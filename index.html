@@ -563,14 +563,27 @@
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
-    // Создаёт всплывающую надпись, которая плавно поднимается строго вверх и исчезает
+    // Варианты парабол (полупарабол) для всплывающих очков — каждый случайно летит влево или вправо
+    const FLOATING_PARABOLAS = [
+      { vx: 35, vy: -140, gravity: 140 }, // Крутая высокая полупарабола
+      { vx: 65, vy: -115, gravity: 115 }, // Средняя плавная полупарабола
+      { vx: 95, vy: -90,  gravity: 90  }, // Широкая пологая полупарабола
+      { vx: 75, vy: -135, gravity: 175 }  // Дуга с лёгким изгибом вниз в самом конце
+    ];
+
+    // Создаёт всплывающую надпись, которая летит вверх по случайной параболе влево или вправо
     function spawnFloatingText(text, x, y, color = '#27ae60') {
+      const preset = FLOATING_PARABOLAS[Math.floor(Math.random() * FLOATING_PARABOLAS.length)];
+      const dir = Math.random() < 0.5 ? -1 : 1; // Случайно влево (-1) или вправо (+1)
+
       floatingTexts.push({
         text: text,
         x: x,
         y: y,
-        vy: -55,      // Скорость всплытия строго вверх (px/сек)
-        life: 1.0,    // Время жизни в секундах
+        vx: preset.vx * dir,      // Горизонтальная скорость (влево или вправо)
+        vy: preset.vy,            // Начальная скорость вверх (px/сек)
+        gravity: preset.gravity,  // Замедление подъёма — создаёт изгиб параболы
+        life: 1.0,                // Время жизни в секундах
         maxLife: 1.0,
         color: color
       });
@@ -1120,9 +1133,11 @@
       }
       particles = particles.filter(p => p.life > 0);
 
-      // Обновляем всплывающие надписи (+20 / +40 / -50): плавно всплывают строго вверх
+      // Обновляем всплывающие надписи (+20 / +40 / -50): летят вверх по случайной параболе
       for (const item of floatingTexts) {
+        item.x += item.vx * dt;
         item.y += item.vy * dt;
+        item.vy += item.gravity * dt; // Постепенно загибает траекторию в параболу
         item.life -= dt;
       }
       floatingTexts = floatingTexts.filter(item => item.life > 0);
