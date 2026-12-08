@@ -175,7 +175,6 @@
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 70;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
     const RETURN_SPEED_RATIO = 1.2;   // Скорость возврата к точке A (доля от скорости земли)
-    const BRAKE_RETURN_RATIO = 1.3;   // Скорость синхронного торможения из рывка в точку A
     const BRAKE_DECEL = 5500;         // Скорость торможения при удержании ← (px/сек²)
     const ACCEL_RATE = 2500;           // Скорость разгона после отпускания ← (px/сек²)
     const PTERO_FLY_SPEED = 150;      // Собственная скорость полёта птеродактиля (летит даже когда дино стоит!)
@@ -963,11 +962,11 @@
 
         // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
         if (gameSpeed > targetSpeed) {
-          // Если тормозим из рывка (впереди точки A), подбираем замедление земли через BRAKE_RETURN_RATIO,
-          // чтобы земля и динозавр остановились одновременно ровно в точке A
+          // Если тормозим из рывка (впереди точки A), чуть смягчаем торможение земли,
+          // чтобы земля проехала ровно distToA и остановилась одновременно с динозавром в точке A
           const distToA = dino.x - dino.baseX;
           const brakeDecel = (dino.isBraking && distToA > 0.5)
-            ? Math.min(BRAKE_DECEL, (gameSpeed * gameSpeed * BRAKE_RETURN_RATIO) / (2 * distToA))
+            ? Math.min(BRAKE_DECEL, (gameSpeed * gameSpeed) / (2 * distToA))
             : BRAKE_DECEL;
           gameSpeed = Math.max(targetSpeed, gameSpeed - brakeDecel * dt);
         } else if (gameSpeed < targetSpeed) {
@@ -978,8 +977,8 @@
         const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
         const maxReturnStep = gameSpeed * RETURN_SPEED_RATIO * dt; // Возврат к A не быстрее доли от скорости земли
         if (dino.isBraking) {
-          // Возвращаем динозавра синхронно с торможением земли через BRAKE_RETURN_RATIO
-          dino.x = Math.max(dino.baseX, dino.x - gameSpeed * BRAKE_RETURN_RATIO * dt);
+          // Ноги «упираются» в землю: динозавр возвращается ровно со скоростью земли и замирает в точке A вместе с ней
+          dino.x = Math.max(dino.baseX, dino.x - gameSpeed * dt);
           if (gameSpeed <= 0) {
             dino.x = dino.baseX;
           }
