@@ -968,15 +968,18 @@
 
         // Смещение (B - A) растёт вместе со скоростью игры
         const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
+        const maxReturnStep = gameSpeed * 0.45 * dt; // Возврат к A не быстрее 45% от земли — дино никогда не «пятится назад»
         if (dino.isBraking) {
-          // При торможении возвращаемся к A не быстрее 45% от движения земли — так динозавр никогда не «пятится назад»
-          const maxReturnStep = gameSpeed * 0.45 * dt;
           dino.x = Math.max(dino.baseX, dino.x - maxReturnStep);
-        } else {
-          // Сдвигаем к точке B пропорционально текущей скорости, чтобы дино не «скользил» вперёд с места
+        } else if (dino.isDucking) {
+          // При разгоне в приседе двигаемся только вперёд к точке B (никогда не откатываемся назад после тормоза)
           const speedFactor = baseCurrentSpeed > 0 ? Math.min(1, gameSpeed / baseCurrentSpeed) : 0;
-          const targetX = dino.isDucking ? dino.baseX + dashOffset * speedFactor : dino.baseX;
+          const targetX = Math.max(dino.x, dino.baseX + dashOffset * speedFactor);
           dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
+        } else {
+          // После отпускания приседа плавно возвращаемся к точке A (также без «лунной походки» на месте)
+          const desiredStep = (dino.x - dino.baseX) * Math.min(1, 10 * dt);
+          dino.x = Math.max(dino.baseX, dino.x - Math.min(desiredStep, maxReturnStep));
         }
       }
 
