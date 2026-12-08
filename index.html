@@ -174,7 +174,7 @@
     // const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 70;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
-    const RETURN_SPEED_RATIO = 1;     // Скорость возврата к точке A (доля от скорости земли)
+    const RETURN_SPEED_RATIO = 1.2;   // Скорость возврата к точке A (доля от скорости земли)
     const BRAKE_DECEL = 2000;         // Скорость торможения при удержании ← (px/сек²)
     const ACCEL_RATE = 2500;           // Скорость разгона после отпускания ← (px/сек²)
     const PTERO_FLY_SPEED = 150;      // Собственная скорость полёта птеродактиля (летит даже когда дино стоит!)
@@ -971,7 +971,12 @@
         const dashOffset = BASE_DASH_OFFSET * (baseCurrentSpeed / BASE_SPEED);
         const maxReturnStep = gameSpeed * RETURN_SPEED_RATIO * dt; // Возврат к A не быстрее доли от скорости земли
         if (dino.isBraking) {
-          dino.x = Math.max(dino.baseX, dino.x - maxReturnStep);
+          // При торможении доводим динозавра до самой точки A, даже если gameSpeed уже успел упасть до 0
+          const smoothStep = (dino.x - dino.baseX) * Math.min(1, 12 * dt);
+          dino.x = Math.max(dino.baseX, dino.x - Math.max(maxReturnStep, smoothStep));
+          if (dino.x - dino.baseX < 0.5) {
+            dino.x = dino.baseX;
+          }
         } else if (dino.isDucking) {
           // При разгоне в приседе двигаемся только вперёд к точке B (никогда не откатываемся назад после тормоза)
           const speedFactor = baseCurrentSpeed > 0 ? Math.min(1, gameSpeed / baseCurrentSpeed) : 0;
