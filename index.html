@@ -567,18 +567,17 @@
     const FLOATING_FAN_ANGLES = [-42, -28, -14, 0, 14, 28, 42];
     const FLOATING_FAN_SPEED = 75; // Скорость всплытия вдоль выбранного луча (px/сек)
 
-    // Создаёт всплывающую надпись, которая летит по случайному прямому лучу веера вместе с динозавром
-    function spawnFloatingText(text, x, y, color = '#27ae60') {
+    // Создаёт всплывающую надпись: получает начальную скорость по лучу веера + инерцию динозавра (inheritVx) и дальше летит неизменно
+    function spawnFloatingText(text, x, y, color = '#27ae60', inheritVx = 0) {
       const angleDeg = FLOATING_FAN_ANGLES[Math.floor(Math.random() * FLOATING_FAN_ANGLES.length)];
       const angleRad = angleDeg * Math.PI / 180;
 
       floatingTexts.push({
         text: text,
-        offsetX: x - dino.x, // Смещение относительно динозавра — чтобы веер двигался с его скоростью
         x: x,
         y: y,
-        vx: Math.sin(angleRad) * FLOATING_FAN_SPEED,   // Скорость по X вдоль луча веера
-        vy: -Math.cos(angleRad) * FLOATING_FAN_SPEED,  // Скорость вверх по Y вдоль луча веера
+        vx: Math.sin(angleRad) * FLOATING_FAN_SPEED + inheritVx, // Начальная скорость по X (неизменна после появления)
+        vy: -Math.cos(angleRad) * FLOATING_FAN_SPEED,            // Скорость вверх по Y вдоль луча веера
         life: 0.9,    // Время жизни в секундах
         maxLife: 0.9,
         color: color
@@ -953,6 +952,7 @@
       }
 
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
+      const prevDinoX = dino.x;
       const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + currentMilestone * 30);
       if (dino.isOnGround) {
         const speedBoost = dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
@@ -978,6 +978,7 @@
           dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
         }
       }
+      const dinoVx = dt > 0 ? (dino.x - prevDinoX) / dt : 0; // Текущая горизонтальная скорость динозавра на экране
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - gameSpeed * dt) % 40;
@@ -1079,22 +1080,22 @@
               obstacle.bonusAwarded = true;
               score += PTERO_JUMP_BONUS;
               playBonusSound(false);
-              spawnFloatingText('+' + PTERO_JUMP_BONUS, textX, textY);
+              spawnFloatingText('+' + PTERO_JUMP_BONUS, textX, textY, '#27ae60', dinoVx);
             } else if (isAbovePtero && isGreenPtero) {
               obstacle.bonusAwarded = true;
               score = Math.max(0, score - PTERO_PENALTY);
               playPenaltySound();
-              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171');
+              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', dinoVx);
             } else if (isBelowPtero && isGreenPtero && dino.isDucking) {
               obstacle.bonusAwarded = true;
               score += PTERO_DUCK_BONUS;
               playBonusSound(true);
-              spawnFloatingText('+' + PTERO_DUCK_BONUS, textX, textY, '#16a34a');
+              spawnFloatingText('+' + PTERO_DUCK_BONUS, textX, textY, '#16a34a', dinoVx);
             } else if (isBelowPtero && !isGreenPtero) {
               obstacle.bonusAwarded = true;
               score = Math.max(0, score - PTERO_PENALTY);
               playPenaltySound();
-              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171');
+              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', dinoVx);
             }
           }
         }
@@ -1129,10 +1130,9 @@
       }
       particles = particles.filter(p => p.life > 0);
 
-      // Обновляем всплывающие надписи (+20 / +40 / -50): летят по прямой веера вместе с динозавром
+      // Обновляем всплывающие надписи (+20 / +40 / -50): летят по прямой с неизменной скоростью
       for (const item of floatingTexts) {
-        item.offsetX += item.vx * dt;
-        item.x = dino.x + item.offsetX;
+        item.x += item.vx * dt;
         item.y += item.vy * dt;
         item.life -= dt;
       }
@@ -1220,7 +1220,7 @@
       for (const item of floatingTexts) {
         ctx.globalAlpha = Math.max(0, item.life / item.maxLife);
         ctx.fillStyle = item.color;
-        ctx.fillText(item.text, Math.round(item.x), Math.round(item.y));
+        ctx.fillText(item.text, item.x, item.y);
       }
       ctx.restore();
     }
