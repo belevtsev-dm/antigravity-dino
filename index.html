@@ -1128,8 +1128,10 @@
         item.age += dt;
         item.y += item.vy * dt;
         const progress = item.age / item.maxLife;
-        const amplitude = 42 * progress; // Амплитуда плавно растёт от 0 до 42 px
-        item.x = item.baseX + Math.sin(progress * Math.PI + item.phase) * amplitude;
+        const direction = item.phase === 0 ? 1 : -1;
+        // Четверть волны (0 -> π/2) за первую половину времени, затем ровный подъём вверх
+        const waveAngle = Math.min(1, progress * 2) * (Math.PI / 2);
+        item.x = item.baseX + direction * Math.sin(waveAngle) * 36;
         item.life -= dt;
       }
       floatingTexts = floatingTexts.filter(item => item.life > 0);
