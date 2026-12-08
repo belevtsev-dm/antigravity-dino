@@ -563,13 +563,22 @@
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
-    // Создаёт всплывающую надпись, которая плавно летит вверх и исчезает
+    // Веер из 7 прямых лучей вверх (углы в градусах от вертикали: влево < 0, прямо = 0, вправо > 0)
+    const FLOATING_FAN_ANGLES = [-42, -28, -14, 0, 14, 28, 42];
+    const FLOATING_FAN_SPEED = 75; // Скорость всплытия вдоль выбранного луча (px/сек)
+
+    // Создаёт всплывающую надпись, которая летит по случайному прямому лучу веера вместе с динозавром
     function spawnFloatingText(text, x, y, color = '#27ae60') {
+      const angleDeg = FLOATING_FAN_ANGLES[Math.floor(Math.random() * FLOATING_FAN_ANGLES.length)];
+      const angleRad = angleDeg * Math.PI / 180;
+
       floatingTexts.push({
         text: text,
+        offsetX: x - dino.x, // Смещение относительно динозавра — чтобы веер двигался с его скоростью
         x: x,
         y: y,
-        vy: -55,      // Скорость всплытия вверх (px/сек)
+        vx: Math.sin(angleRad) * FLOATING_FAN_SPEED,   // Скорость по X вдоль луча веера
+        vy: -Math.cos(angleRad) * FLOATING_FAN_SPEED,  // Скорость вверх по Y вдоль луча веера
         life: 0.9,    // Время жизни в секундах
         maxLife: 0.9,
         color: color
@@ -1120,8 +1129,10 @@
       }
       particles = particles.filter(p => p.life > 0);
 
-      // Обновляем всплывающие надписи (+20 / +40 / -50) и удаляем исчезнувшие
+      // Обновляем всплывающие надписи (+20 / +40 / -50): летят по прямой веера вместе с динозавром
       for (const item of floatingTexts) {
+        item.offsetX += item.vx * dt;
+        item.x = dino.x + item.offsetX;
         item.y += item.vy * dt;
         item.life -= dt;
       }
