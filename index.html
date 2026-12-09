@@ -785,7 +785,7 @@
 
     // Проверка столкновения (AABB) с небольшим отступом, чтобы пустые углы спрайтов не засчитывались
     function isColliding(a, b) {
-      const padding = 6;
+      const padding = 4;
       return (
         a.x + padding < b.x + b.width - padding &&
         a.x + a.width - padding > b.x + padding &&
