@@ -144,7 +144,7 @@
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
       <button id="jumpBtn" class="ctrl-btn" type="button" title="Прыжок" aria-label="Прыжок"><span>▲</span></button>
-      <button id="duckBtn" class="ctrl-btn" type="button" title="Пробег / Приседание"
+      <button id="dashBtn" class="ctrl-btn" type="button" title="Пробег / Приседание"
         aria-label="Пробег в приседе"><span>▼</span></button>
     </div>
   </div>
@@ -170,7 +170,7 @@
     const JUMP_FORCE = -780;          // Начальная скорость прыжка вверх (пикселей в секунду)
     const BASE_SPEED = 300;           // Начальная скорость мира (пикселей в секунду)
     const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
-    const DUCK_SPEED_MULTIPLIER = 1.25; // Ускорение игры в приседе (+25%)
+    const DASH_SPEED_MULTIPLIER = 1.25; // Ускорение игры при рывке (+25%)
     // const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 70;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
@@ -181,7 +181,7 @@
     const SCORE_RATE = 10;            // Сколько очков начисляется за 1 секунду при базовой скорости
     const gameTime = 60;              // Длительность игры в секундах (1 минута)
     const PTERO_JUMP_BONUS = 20;      // Бонусные очки за прыжок над чёрным птеродактилем
-    const PTERO_DUCK_BONUS = 40;      // Бонусные очки за пробегание в приседе под зелёным птеродактилем
+    const PTERO_DASH_BONUS = 40;      // Бонусные очки за пробегание рывком под зелёным птеродактилем
     const PTERO_PENALTY = 50;         // Штраф за пробег под чёрным или прыжок над зелёным птеродактилем
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
@@ -247,7 +247,7 @@
         '...#...#...',
         '...##..##..'
       ],
-      duck1: [ // dash1
+      dash1: [
         '.........###.....',
         '........#####....',
         '.......##.#.#....',
@@ -260,7 +260,7 @@
         '..#..............',
         '..##.............'
       ],
-      duck2: [ // dash2
+      dash2: [
         '.........###.....',
         '........#####....',
         '....#..##.#.#....',
@@ -273,7 +273,7 @@
         '.......#.........',
         '.......##........'
       ],
-      duck_idle: [ // dash_idle
+      dash_idle: [
         '.........###.....',
         '........#####....',
         '....#..##.#.#....',
@@ -746,14 +746,14 @@
       x: 90,             // Текущая координата X (плавно смещается к точке B при ускорении)
       standWidth: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
       standHeight: DINO_SPRITES.idle.length * PIXEL_SIZE,
-      duckWidth: DINO_SPRITES.duck1[0].length * PIXEL_SIZE,
-      duckHeight: DINO_SPRITES.duck1.length * PIXEL_SIZE,
+      dashWidth: DINO_SPRITES.dash1[0].length * PIXEL_SIZE,
+      dashHeight: DINO_SPRITES.dash1.length * PIXEL_SIZE,
       width: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
       height: DINO_SPRITES.idle.length * PIXEL_SIZE,
       y: GROUND_Y - DINO_SPRITES.idle.length * PIXEL_SIZE,
       vy: 0,             // Текущая вертикальная скорость (пикселей в секунду)
       isOnGround: true,  // Стоит ли динозавр на земле
-      isDucking: false,  // Пригнулся ли динозавр
+      isDashing: false,  // Бежит ли динозавр в рывке / приседе
       isBraking: false,  // Удерживает ли игрок тормоз (← / A)
       isJumpHeld: false, // Зажата ли кнопка прыжка (Пробел / ↑)
       animTimer: 0,      // Таймер переключения кадров бега (в секундах)
@@ -794,13 +794,13 @@
       );
     }
 
-    // Переключает динозавра между обычным бегом и приседанием (на земле)
-    function setDucking(active) {
-      dino.isDucking = active;
+    // Переключает динозавра между обычным бегом и рывком (на земле)
+    function setDashing(active) {
+      dino.isDashing = active;
 
       if (dino.isOnGround) {
-        dino.width = active ? dino.duckWidth : dino.standWidth;
-        dino.height = active ? dino.duckHeight : dino.standHeight;
+        dino.width = active ? dino.dashWidth : dino.standWidth;
+        dino.height = active ? dino.dashHeight : dino.standHeight;
         dino.y = GROUND_Y - dino.height;
       }
     }
@@ -825,7 +825,7 @@
       dino.isOnGround = true;
       dino.isBraking = false;
       dino.isJumpHeld = false;
-      setDucking(false);
+      setDashing(false);
       dino.animTimer = 0;
       dino.animFrame = 0;
     }
@@ -920,7 +920,7 @@
     // Физическое состояние клавиш клавиатуры (какие кнопки зажаты прямо сейчас)
     const keys = {
       jump: false,
-      duck: false,
+      dash: false,
       brake: false
     };
 
@@ -939,7 +939,7 @@
         }
       } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
         event.preventDefault();
-        keys.duck = true;
+        keys.dash = true;
         if (!isPaused && !isStarted) {
           startGame();
         }
@@ -954,7 +954,7 @@
       if (event.code === 'Space' || event.code === 'ArrowUp') {
         keys.jump = false;
       } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
-        keys.duck = false;
+        keys.dash = false;
       } else if (event.code === 'ArrowLeft' || event.code === 'KeyA') {
         keys.brake = false;
       }
@@ -963,13 +963,13 @@
     // Сбрасываем клавиши при потере фокуса окна, чтобы ни одна кнопка не «залипла»
     window.addEventListener('blur', () => {
       keys.jump = false;
-      keys.duck = false;
+      keys.dash = false;
       keys.brake = false;
     });
 
-    // Подключаем кнопки управления наведением мыши справа от холста (▲ — прыжок, ▼ — пробег в приседе)
+    // Подключаем кнопки управления наведением мыши справа от холста (▲ — прыжок, ▼ — пробег в рывке)
     const jumpBtn = document.getElementById('jumpBtn');
-    const duckBtn = document.getElementById('duckBtn');
+    const dashBtn = document.getElementById('dashBtn');
 
     // Используем mouseenter (аналог onmouseover, но не срабатывает повторно на дочернем <span>):
     // при наведении динозавр прыгает один раз; для нового прыжка нужно увести курсор и навести снова
@@ -979,16 +979,16 @@
       }
     });
 
-    // На кнопке ▼ динозавр бежит в приседе, пока курсор находится внутри кнопки
-    duckBtn.addEventListener('mouseenter', () => {
-      keys.duck = true;
+    // На кнопке ▼ динозавр бежит в рывке, пока курсор находится внутри кнопки
+    dashBtn.addEventListener('mouseenter', () => {
+      keys.dash = true;
       if (!isPaused && !isStarted) {
         startGame();
       }
     });
 
-    duckBtn.addEventListener('mouseleave', () => {
-      keys.duck = false;
+    dashBtn.addEventListener('mouseleave', () => {
+      keys.dash = false;
     });
 
     // Подключаем управление с клавиатуры и кликом/касанием по холсту
@@ -1009,7 +1009,7 @@
         isGameOver = true;
         isTimeUp = true;
         dino.isBraking = false;
-        setDucking(false);
+        setDashing(false);
         playScoreSound();
 
         const finalScore = Math.floor(score);
@@ -1021,10 +1021,10 @@
       }
 
       // Синхронизируем состояние динозавра с физически зажатыми клавишами
-      // Пока зажата кнопка прыжка — приседание и тормоз заблокированы
+      // Пока зажата кнопка прыжка — рывок и тормоз заблокированы
       dino.isJumpHeld = keys.jump;
       dino.isBraking = !keys.jump && keys.brake;
-      setDucking(!keys.jump && keys.duck);
+      setDashing(!keys.jump && keys.dash);
 
       // Начисляем очки пропорционально скорости (когда дино стоит — очки не бегут)
       score += SCORE_RATE * (gameSpeed / BASE_SPEED) * dt;
@@ -1039,7 +1039,7 @@
       // Скорость растёт плавно от peakScore (+30 px/сек на каждые 100 очков) и никогда не падает от штрафа -50
       const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + peakScore * 0.3);
       if (dino.isOnGround) {
-        const speedBoost = dino.isDucking && !dino.isBraking ? DUCK_SPEED_MULTIPLIER : 1;
+        const speedBoost = dino.isDashing && !dino.isBraking ? DASH_SPEED_MULTIPLIER : 1;
         const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
 
         // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
@@ -1064,13 +1064,13 @@
           if (gameSpeed <= 0) {
             dino.x = dino.baseX;
           }
-        } else if (dino.isDucking) {
-          // При разгоне в приседе двигаемся только вперёд к точке B (никогда не откатываемся назад после тормоза)
+        } else if (dino.isDashing) {
+          // При разгоне в рывке двигаемся только вперёд к точке B (никогда не откатываемся назад после тормоза)
           const speedFactor = baseCurrentSpeed > 0 ? Math.min(1, gameSpeed / baseCurrentSpeed) : 0;
           const targetX = Math.max(dino.x, dino.baseX + dashOffset * speedFactor);
           dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
         } else {
-          // После отпускания приседа плавно возвращаемся к точке A (также без «лунной походки» на месте)
+          // После отпускания рывка плавно возвращаемся к точке A (также без «лунной походки» на месте)
           const desiredStep = (dino.x - dino.baseX) * Math.min(1, 10 * dt);
           dino.x = Math.max(dino.baseX, dino.x - Math.min(desiredStep, maxReturnStep));
         }
@@ -1093,8 +1093,8 @@
         dino.y = groundLevel;
         dino.vy = 0;
         dino.isOnGround = true;
-        // Если игрок удерживал ↓ в воздухе (и не держит прыжок) — сразу переходим в присед
-        setDucking(dino.isDucking);
+        // Если игрок удерживал → в воздухе (и не держит прыжок) — сразу переходим в рывок
+        setDashing(dino.isDashing);
 
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
@@ -1149,7 +1149,7 @@
         if (!ignoreCollisions && isColliding(dino, obstacle)) {
           isGameOver = true;
           dino.isBraking = false;
-          setDucking(false);
+          setDashing(false);
           playGameOverSound();
 
           // Если побили рекорд — сохраняем его в localStorage
@@ -1163,7 +1163,7 @@
 
         // Бонусы и штрафы за птеродактиля (засчитывается один раз за каждого):
         // Чёрный: прыжок НАД ним (+20), пробег ПОД ним (-50)
-        // Зелёный: пробег в приседе ПОД ним (+40), прыжок НАД ним (-50)
+        // Зелёный: пробег рывком ПОД ним (+40), прыжок НАД ним (-50)
         if (obstacle.type === 'ptero' && !obstacle.bonusAwarded) {
           const isHorizontallyAligned =
             dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
@@ -1188,11 +1188,11 @@
               score = Math.max(0, score - PTERO_PENALTY);
               playPenaltySound();
               spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx, textVy);
-            } else if (isBelowPtero && isGreenPtero && dino.isDucking) {
+            } else if (isBelowPtero && isGreenPtero && dino.isDashing) {
               obstacle.bonusAwarded = true;
-              score += PTERO_DUCK_BONUS;
+              score += PTERO_DASH_BONUS;
               playBonusSound(true);
-              spawnFloatingText('+' + PTERO_DUCK_BONUS, textX, textY, '#16a34a', textVx, textVy);
+              spawnFloatingText('+' + PTERO_DASH_BONUS, textX, textY, '#16a34a', textVx, textVy);
             } else if (isBelowPtero && !isGreenPtero) {
               obstacle.bonusAwarded = true;
               score = Math.max(0, score - PTERO_PENALTY);
@@ -1290,10 +1290,10 @@
         sprite = isTimeUp ? DINO_SPRITES.idle : DINO_SPRITES.dead;
       } else if (!isStarted) {
         sprite = DINO_SPRITES.idle;
-      } else if (dino.isOnGround && dino.isDucking) {
+      } else if (dino.isOnGround && dino.isDashing) {
         sprite = (dino.isBraking || gameSpeed <= 10)
-          ? DINO_SPRITES.duck_idle
-          : (dino.animFrame === 0 ? DINO_SPRITES.duck1 : DINO_SPRITES.duck2);
+          ? DINO_SPRITES.dash_idle
+          : (dino.animFrame === 0 ? DINO_SPRITES.dash1 : DINO_SPRITES.dash2);
       } else if (dino.isOnGround) {
         sprite = (dino.isBraking || gameSpeed <= 10)
           ? DINO_SPRITES.idle
