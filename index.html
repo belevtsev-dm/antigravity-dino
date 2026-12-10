@@ -139,7 +139,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 26</h1>
+  <h1>Google Dino — Шаг 27</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -183,6 +183,11 @@
     const PTERO_JUMP_BONUS = 20;      // Бонусные очки за прыжок над чёрным птеродактилем
     const PTERO_DASH_BONUS = 40;      // Бонусные очки за пробегание рывком под зелёным птеродактилем
     const PTERO_PENALTY = 50;         // Штраф за пробег под чёрным или прыжок над зелёным птеродактилем
+    const RHINO_RUN_SPEED = 180;      // Собственная скорость бега носорога по земле (бежит даже когда дино стоит!)
+    const RHINO_MIN_SCORE = 100;      // С каких очков начинает появляться носорог
+    const RHINO_MAX_PER_GAME = 10;    // Максимум носорогов за одну игру
+    const RHINO_ANIM_FPS = 8;         // Частота кадров анимации бега носорога (8 fps)
+    const RHINO_JUMP_BONUS = 30;      // Бонусные очки за перепрыгивание носорога
 
     // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -536,6 +541,7 @@
     let score = 0;            // Текущие очки
     let peakScore = 0;        // Максимальные очки за текущий раунд (чтобы штраф -50 не снижал скорость)
     let lastMilestone = 0;    // Последняя пройденная сотня очков (для звука каждые 100 очков)
+    let rhinosSpawned = 0;    // Сколько носорогов уже появилось в текущей игре (до 10)
     let highScore = Number(localStorage.getItem('dinoHighScore')) || 0; // Рекорд из памяти браузера
 
     // 7.5. Ретро-звуки на встроенном Web Audio API (без внешних файлов)
@@ -841,6 +847,7 @@
       score = 0;
       peakScore = 0;
       lastMilestone = 0;
+      rhinosSpawned = 0;
       gameSpeed = BASE_SPEED;
       obstacles = [];
       particles = [];
@@ -857,8 +864,35 @@
       dino.animFrame = 0;
     }
 
-    // Функция создания нового случайного препятствия (кактуса или птеродактиля)
+    // Функция создания нового случайного препятствия (кактуса, птеродактиля или носорога)
     function spawnObstacle() {
+      // Начиная со 100 очков, равномерно выпускаем до 10 бегущих носорогов за игру
+      const remainingRhinos = RHINO_MAX_PER_GAME - rhinosSpawned;
+      const estimatedRemainingSpawns = Math.max(1, timeLeft / 1.55);
+      const rhinoChance = Math.min(0.45, remainingRhinos / estimatedRemainingSpawns);
+      const shouldSpawnRhino =
+        score >= RHINO_MIN_SCORE && remainingRhinos > 0 && Math.random() < rhinoChance;
+
+      if (shouldSpawnRhino) {
+        const width = RHINO_SPRITES[0][0].length * PIXEL_SIZE;
+        const height = RHINO_SPRITES[0].length * PIXEL_SIZE;
+        rhinosSpawned++;
+
+        obstacles.push({
+          type: 'rhino',
+          x: canvas.width + 20,
+          y: GROUND_Y - height,
+          width: width,
+          height: height,
+          frames: RHINO_SPRITES,
+          animTimer: 0,
+          animFrame: 0,
+          bonusAwarded: false, // Начислили ли уже +30 за перепрыгивание носорога
+          color: dino.color
+        });
+        return;
+      }
+
       // Начиная с 50 очков, с вероятностью 35% прилетает птеродактиль
       const shouldSpawnPtero = score >= 50 && Math.random() < 0.35;
 
@@ -1157,18 +1191,21 @@
         }
       }
 
-      // Двигаем препятствия: кактусы стоят на земле (worldSpeed), а птеродактили летят сами!
+      // Двигаем препятствия: кактусы стоят на земле (worldSpeed), а птеродактили и носороги двигаются сами!
       for (const obstacle of obstacles) {
         const obstacleSpeed = obstacle.type === 'ptero'
           ? worldSpeed + PTERO_FLY_SPEED
-          : worldSpeed;
+          : obstacle.type === 'rhino'
+            ? worldSpeed + RHINO_RUN_SPEED
+            : worldSpeed;
         obstacle.x -= obstacleSpeed * dt;
 
-        // Анимация взмахов крыльев у птеродактиля каждые 0.18 секунды
-        if (obstacle.type === 'ptero') {
+        // Анимация кадров: у птеродактиля — каждые 0.18 сек, у носорога — 8 fps (0.125 сек)
+        if (obstacle.type === 'ptero' || obstacle.type === 'rhino') {
+          const frameInterval = obstacle.type === 'rhino' ? 1 / RHINO_ANIM_FPS : 0.18;
           obstacle.animTimer += dt;
-          if (obstacle.animTimer >= 0.18) {
-            obstacle.animTimer = 0;
+          if (obstacle.animTimer >= frameInterval) {
+            obstacle.animTimer -= frameInterval;
             obstacle.animFrame = obstacle.animFrame === 0 ? 1 : 0;
           }
         }
@@ -1186,6 +1223,24 @@
             localStorage.setItem('dinoHighScore', highScore);
           }
           break;
+        }
+
+        // Бонус +30 за перепрыгивание носорога (засчитывается один раз за каждого)
+        if (obstacle.type === 'rhino' && !obstacle.bonusAwarded) {
+          const isHorizontallyAligned =
+            dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
+          const isAboveRhino = !dino.isOnGround && dino.y + dino.height <= obstacle.y + 8;
+
+          if (isHorizontallyAligned && isAboveRhino) {
+            obstacle.bonusAwarded = true;
+            score += RHINO_JUMP_BONUS;
+            playBonusSound(false);
+            const textX = obstacle.x + obstacle.width / 2;
+            const textY = obstacle.y - 6;
+            const textVx = -obstacleSpeed * 0.45;
+            const textVy = -obstacleSpeed * 0.09;
+            spawnFloatingText('+' + RHINO_JUMP_BONUS, textX, textY, dino.color, textVx, textVy);
+          }
         }
 
         // Бонусы и штрафы за птеродактиля (засчитывается один раз за каждого):
@@ -1299,10 +1354,10 @@
       }
     }
 
-    // Функция отрисовки всех препятствий (кактусов и птеродактилей)
+    // Функция отрисовки всех препятствий (кактусов, птеродактилей и носорогов)
     function drawObstacles() {
       for (const obstacle of obstacles) {
-        const sprite = obstacle.type === 'ptero'
+        const sprite = obstacle.frames
           ? obstacle.frames[obstacle.animFrame]
           : obstacle.sprite;
         drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
