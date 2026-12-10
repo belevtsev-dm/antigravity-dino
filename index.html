@@ -1360,7 +1360,17 @@
         const sprite = obstacle.frames
           ? obstacle.frames[obstacle.animFrame]
           : obstacle.sprite;
-        drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
+
+        if (obstacle.type === 'rhino') {
+          // Мягкий контур для носорога
+          ctx.save();
+          ctx.shadowColor = obstacle.color;
+          ctx.shadowBlur = 4;
+          drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
+          ctx.restore();
+        } else {
+          drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
+        }
       }
     }
 
