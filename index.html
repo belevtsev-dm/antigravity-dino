@@ -438,10 +438,10 @@
       ]
     ];
 
-    // 2 варианта носорога: обычный (цвет самой тёмной тучи) и чуть меньше/темнее
+    // 2 варианта носорога: большой и маленький (маленький стартует чуть позади, бежит быстрее и обгоняет!)
     const RHINO_TYPES = [
-      { pixelSize: PIXEL_SIZE, color: '#9ca3af' }, // Обычный носорог (как самая тёмная туча)
-      { pixelSize: 2.5,        color: '#6b7280' }  // Меньший носорог (темнее)
+      { pixelSize: PIXEL_SIZE, color: '#9ca3af', runSpeed: RHINO_RUN_SPEED,       animFps: RHINO_ANIM_FPS,     spawnOffsetX: 0  }, // Большой носорог
+      { pixelSize: 2.5,        color: '#6b7280', runSpeed: RHINO_RUN_SPEED + 85,  animFps: RHINO_ANIM_FPS + 2, spawnOffsetX: 65 }  // Маленький (быстрее, обгоняет большого)
     ];
 
     // 4.5. Пиксельные спрайты птеродактиля (2 кадра взмаха крыльев, летит влево)
@@ -881,24 +881,29 @@
         score >= RHINO_MIN_SCORE && remainingRhinos > 0 && Math.random() < rhinoChance;
 
       if (shouldSpawnRhino) {
-        const rhinoType = RHINO_TYPES[Math.floor(Math.random() * RHINO_TYPES.length)];
-        const width = RHINO_SPRITES[0][0].length * rhinoType.pixelSize;
-        const height = RHINO_SPRITES[0].length * rhinoType.pixelSize;
         rhinosSpawned++;
 
-        obstacles.push({
-          type: 'rhino',
-          x: canvas.width + 20,
-          y: GROUND_Y - height,
-          width: width,
-          height: height,
-          pixelSize: rhinoType.pixelSize,
-          frames: RHINO_SPRITES,
-          animTimer: 0,
-          animFrame: 0,
-          bonusAwarded: false, // Начислили ли уже +30 за перепрыгивание носорога
-          color: rhinoType.color
-        });
+        // Выпускаем обоих носорогов почти вместе: маленький стартует чуть позади и обгоняет большого
+        for (const rhinoType of RHINO_TYPES) {
+          const width = RHINO_SPRITES[0][0].length * rhinoType.pixelSize;
+          const height = RHINO_SPRITES[0].length * rhinoType.pixelSize;
+
+          obstacles.push({
+            type: 'rhino',
+            x: canvas.width + 20 + rhinoType.spawnOffsetX,
+            y: GROUND_Y - height,
+            width: width,
+            height: height,
+            pixelSize: rhinoType.pixelSize,
+            runSpeed: rhinoType.runSpeed,
+            animFps: rhinoType.animFps,
+            frames: RHINO_SPRITES,
+            animTimer: 0,
+            animFrame: 0,
+            bonusAwarded: false, // Начислили ли уже +30 за перепрыгивание носорога
+            color: rhinoType.color
+          });
+        }
         return;
       }
 
@@ -1205,13 +1210,13 @@
         const obstacleSpeed = obstacle.type === 'ptero'
           ? worldSpeed + PTERO_FLY_SPEED
           : obstacle.type === 'rhino'
-            ? worldSpeed + RHINO_RUN_SPEED
+            ? worldSpeed + obstacle.runSpeed
             : worldSpeed;
         obstacle.x -= obstacleSpeed * dt;
 
-        // Анимация кадров: у птеродактиля — каждые 0.18 сек, у носорога — 8 fps (0.125 сек)
+        // Анимация кадров: у птеродактиля — каждые 0.18 сек, у носорогов — своя частота animFps (8 и 10 fps)
         if (obstacle.type === 'ptero' || obstacle.type === 'rhino') {
-          const frameInterval = obstacle.type === 'rhino' ? 1 / RHINO_ANIM_FPS : 0.18;
+          const frameInterval = obstacle.type === 'rhino' ? 1 / obstacle.animFps : 0.18;
           obstacle.animTimer += dt;
           if (obstacle.animTimer >= frameInterval) {
             obstacle.animTimer -= frameInterval;
