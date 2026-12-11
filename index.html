@@ -437,6 +437,13 @@
         ".........##..##...."
       ]
     ];
+
+    // 2 варианта носорога: обычный (цвет самой тёмной тучи) и чуть меньше/темнее
+    const RHINO_TYPES = [
+      { pixelSize: PIXEL_SIZE, color: '#9ca3af' }, // Обычный носорог (как самая тёмная туча)
+      { pixelSize: 2.5,        color: '#6b7280' }  // Меньший носорог (темнее)
+    ];
+
     // 4.5. Пиксельные спрайты птеродактиля (2 кадра взмаха крыльев, летит влево)
     const PTERO_SPRITES = [
       // Крылья вверх
@@ -874,8 +881,9 @@
         score >= RHINO_MIN_SCORE && remainingRhinos > 0 && Math.random() < rhinoChance;
 
       if (shouldSpawnRhino) {
-        const width = RHINO_SPRITES[0][0].length * PIXEL_SIZE;
-        const height = RHINO_SPRITES[0].length * PIXEL_SIZE;
+        const rhinoType = RHINO_TYPES[Math.floor(Math.random() * RHINO_TYPES.length)];
+        const width = RHINO_SPRITES[0][0].length * rhinoType.pixelSize;
+        const height = RHINO_SPRITES[0].length * rhinoType.pixelSize;
         rhinosSpawned++;
 
         obstacles.push({
@@ -884,11 +892,12 @@
           y: GROUND_Y - height,
           width: width,
           height: height,
+          pixelSize: rhinoType.pixelSize,
           frames: RHINO_SPRITES,
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false, // Начислили ли уже +30 за перепрыгивание носорога
-          color: CLOUD_TYPES[CLOUD_TYPES.length - 1].color // Цвет самой тёмной тучи (#9ca3af)
+          color: rhinoType.color
         });
         return;
       }
@@ -1366,7 +1375,7 @@
           ctx.save();
           ctx.shadowColor = obstacle.color;
           ctx.shadowBlur = 2; // 4
-          drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
+          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize, obstacle.color);
           ctx.restore();
         } else {
           drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
