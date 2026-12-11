@@ -1365,7 +1365,7 @@
           // Мягкий контур для носорога
           ctx.save();
           ctx.shadowColor = obstacle.color;
-          ctx.shadowBlur = 4;
+          ctx.shadowBlur = 2; // 4
           drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
           ctx.restore();
         } else {
