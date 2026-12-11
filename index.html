@@ -438,10 +438,11 @@
       ]
     ];
 
-    // 2 варианта носорога: большой и маленький (маленький стартует чуть позади, бежит быстрее и обгоняет!)
+    // 3 носорога выходят стайкой: быстрый маленький обгоняет большого, а медленный маленький отстаёт позади
     const RHINO_TYPES = [
-      { pixelSize: PIXEL_SIZE, color: '#9ca3af', runSpeed: RHINO_RUN_SPEED,       animFps: RHINO_ANIM_FPS,     spawnOffsetX: 0  }, // Большой носорог
-      { pixelSize: 2.5,        color: '#6b7280', runSpeed: RHINO_RUN_SPEED + 85,  animFps: RHINO_ANIM_FPS + 2, spawnOffsetX: 65 }  // Маленький (быстрее, обгоняет большого)
+      { pixelSize: PIXEL_SIZE, color: '#9ca3af', runSpeed: RHINO_RUN_SPEED,                     animFps: RHINO_ANIM_FPS,     spawnOffsetX: 0  }, // Большой носорог
+      { pixelSize: 2.5,        color: '#6b7280', runSpeed: RHINO_RUN_SPEED + 85,                animFps: RHINO_ANIM_FPS + 2, spawnOffsetX: 65 }, // Быстрый маленький (обгоняет большого)
+      { pixelSize: 2.5,        color: '#4b5563', runSpeed: Math.max(20, RHINO_RUN_SPEED - 45),  animFps: RHINO_ANIM_FPS - 2, spawnOffsetX: 75 }  // Медленный маленький (отстаёт позади)
     ];
 
     // 4.5. Пиксельные спрайты птеродактиля (2 кадра взмаха крыльев, летит влево)
