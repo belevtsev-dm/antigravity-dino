@@ -1112,8 +1112,8 @@
       }
 
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
-      // Скорость растёт плавно от peakScore (+30 px/сек на каждые 100 очков) и никогда не падает от штрафа -50
-      const baseCurrentSpeed = Math.min(MAX_SPEED, BASE_SPEED + peakScore * 0.3);
+      // Базовая скорость игры всегда постоянна и равна BASE_SPEED (не растёт с очками)
+      const baseCurrentSpeed = BASE_SPEED;
       if (dino.isOnGround) {
         const speedBoost = dino.isDashing && !dino.isBraking ? DASH_SPEED_MULTIPLIER : 1;
         const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
