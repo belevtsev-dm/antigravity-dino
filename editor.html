@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Редактор уровней — Google Dino</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --surface-soft: #f9fafb;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #27ae60;
+      --accent-hover: #219653;
+      --accent-soft: #ecfdf5;
+      --danger: #ef4444;
+      --danger-soft: #fef2f2;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Верхняя панель */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+
+    .meta-fields {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meta-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .meta-field input,
+    .meta-field select {
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .meta-field input[type="number"] {
+      width: 68px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .meta-field input[type="text"] {
+      width: 140px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--surface-soft);
+      border-color: #9ca3af;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: var(--danger-soft);
+    }
+
+    .btn-danger:hover {
+      background: #fee2e2;
+      border-color: #fca5a5;
+    }
+
+    /* Основная 3-колоночная область */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 250px 1fr 300px;
+      min-height: 0;
+    }
+
+    /* Левая панель: палитра спрайтов */
+    .panel {
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .panel-left {
+      border-right: 1px solid var(--border);
+    }
+
+    .panel-right {
+      border-left: 1px solid var(--border);
+    }
+
+    .panel-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .panel-body {
+      padding: 12px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .palette-hint {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--muted);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 12px;
+    }
+
+    .palette-group {
+      margin-bottom: 14px;
+    }
+
+    .palette-group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .palette-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .palette-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 6px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+    }
+
+    .palette-item:hover {
+      border-color: #9ca3af;
+      background: var(--surface-soft);
+    }
+
+    .palette-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.15);
+    }
+
+    .palette-item-wide {
+      grid-column: span 2;
+      flex-direction: row;
+      justify-content: flex-start;
+      padding: 8px 10px;
+      gap: 10px;
+    }
+
+    .palette-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .palette-sub {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .sprite-preview {
+      image-rendering: pixelated;
+      display: block;
+    }
+
+    /* Центральная панель: вертикальный таймлайн */
+    .timeline-column {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .timeline-header {
+      display: grid;
+      grid-template-columns: 64px 1fr 1fr 1fr;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding-right: 14px;
+      flex-shrink: 0;
+    }
+
+    .lane-title {
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+      border-left: 1px solid var(--border);
+    }
+
+    .lane-title:first-child {
+      border-left: none;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .timeline-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 40px 14px;
+      position: relative;
+    }
+
+    .timeline-canvas {
+      position: relative;
+      display: grid;
+      grid-template-columns: 64px 1fr 1fr 1fr;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .ruler-col {
+      position: relative;
+      background: var(--surface-soft);
+      border-right: 1px solid var(--border);
+    }
+
+    .lane-col {
+      position: relative;
+      border-right: 1px solid var(--border);
+      cursor: crosshair;
+    }
+
+    .lane-col:last-child {
+      border-right: none;
+    }
+
+    .lane-col:hover {
+      background: rgba(39, 174, 96, 0.025);
+    }
+
+    .tick-label {
+      position: absolute;
+      left: 0;
+      right: 8px;
+      transform: translateY(-50%);
+      text-align: right;
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .tick-label.major {
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .grid-line {
+      position: absolute;
+      left: 64px;
+      right: 0;
+      height: 1px;
+      background: #f1f5f9;
+      pointer-events: none;
+    }
+
+    .grid-line.major {
+      background: #e2e8f0;
+    }
+
+    /* Карточка события на таймлайне */
+    .event-chip {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+      cursor: grab;
+      z-index: 2;
+      transition: box-shadow 0.1s, border-color 0.1s;
+    }
+
+    .event-chip:hover {
+      border-color: #6b7280;
+      z-index: 3;
+    }
+
+    .event-chip.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.22);
+      z-index: 4;
+    }
+
+    .event-chip.dragging {
+      cursor: grabbing;
+      opacity: 0.92;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.16);
+      z-index: 10;
+    }
+
+    .event-chip-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(39, 174, 96, 0.1);
+      padding: 2px 5px;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .event-chip-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .event-chip-title {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .event-chip-meta {
+      font-size: 10px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Индикатор времени при наведении на таймлайн */
+    .hover-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: var(--accent);
+      opacity: 0.55;
+      pointer-events: none;
+      display: none;
+      z-index: 5;
+    }
+
+    .hover-guide-badge {
+      position: absolute;
+      left: 6px;
+      top: -10px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Правая панель: инспектор */
+    .empty-state {
+      text-align: center;
+      padding: 28px 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface-soft);
+    }
+
+    .inspector-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .field input[type="number"],
+    .field input[type="text"],
+    .field select {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .color-row input[type="color"] {
+      width: 36px;
+      height: 34px;
+      padding: 2px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      cursor: pointer;
+    }
+
+    .color-row input[type="text"] {
+      flex: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .sprite-picker {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .sprite-pick-btn {
+      padding: 6px 4px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .sprite-pick-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .inspector-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .stats-box {
+      margin-top: 16px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+
+    .stats-row strong {
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .json-preview-wrap {
+      margin-top: 14px;
+    }
+
+    .json-preview-wrap summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .json-preview {
+      width: 100%;
+      height: 180px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-soft);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      resize: vertical;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1f2937;
+      color: #ffffff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 100;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Верхняя панель настроек уровня и экспорта -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Редактор уровней Dino</span>
+      </div>
+
+      <div class="meta-fields">
+        <label class="meta-field">
+          Название:
+          <input id="levelName" type="text" value="Уровень 1">
+        </label>
+        <label class="meta-field">
+          Длительность (с):
+          <input id="levelDuration" type="number" min="10" max="300" step="5" value="60">
+        </label>
+        <label class="meta-field">
+          Баз. скорость:
+          <input id="levelBaseSpeed" type="number" min="150" max="720" step="10" value="300">
+        </label>
+        <label class="meta-field">
+          Масштаб:
+          <select id="zoomSelect">
+            <option value="44">Компактно</option>
+            <option value="72" selected>Обычно</option>
+            <option value="110">Детально</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="sampleBtn" class="btn" type="button">Пример уровня</button>
+      <button id="importBtn" class="btn" type="button">Открыть JSON</button>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+      <button id="clearBtn" class="btn btn-danger" type="button">Очистить</button>
+      <button id="exportBtn" class="btn btn-primary" type="button">Сохранить JSON</button>
+    </div>
+  </header>
+
+  <!-- Рабочая область: Палитра | Вертикальный таймлайн | Инспектор -->
+  <main class="workspace">
+    <!-- 1. Левая панель: Палитра спрайтов -->
+    <aside class="panel panel-left">
+      <div class="panel-header">
+        <span>Спрайты</span>
+      </div>
+      <div class="panel-body">
+        <p class="palette-hint">
+          Выбери спрайт ниже и кликни по вертикальному таймлайну, чтобы поставить его на нужную секунду. Поставленные
+          элементы можно перетаскивать вверх и вниз.
+        </p>
+
+        <div class="palette-group">
+          <div class="palette-group-title">Растительность</div>
+          <div id="paletteCactus" class="palette-grid"></div>
+        </div>
+
+        <div class="palette-group">
+          <div class="palette-group-title">Птеродактили</div>
+          <div id="palettePtero" class="palette-grid"></div>
+        </div>
+
+        <div class="palette-group">
+          <div class="palette-group-title">Носороги</div>
+          <div id="paletteRhino" class="palette-grid"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 2. Центральная панель: Вертикальный таймлайн -->
+    <section class="timeline-column">
+      <div class="timeline-header">
+        <div class="lane-title">Время</div>
+        <div class="lane-title">Растительность</div>
+        <div class="lane-title">Птеродактиль</div>
+        <div class="lane-title">Носорог</div>
+      </div>
+      <div id="timelineScroll" class="timeline-scroll">
+        <div id="timelineCanvas" class="timeline-canvas">
+          <div id="rulerCol" class="ruler-col"></div>
+          <div id="laneCactus" class="lane-col" data-lane="cactus"></div>
+          <div id="lanePtero" class="lane-col" data-lane="ptero"></div>
+          <div id="laneRhino" class="lane-col" data-lane="rhino"></div>
+          <div id="hoverGuide" class="hover-guide">
+            <span id="hoverGuideBadge" class="hover-guide-badge">0.0s</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Правая панель: Инспектор выбранного спрайта -->
+    <aside class="panel panel-right">
+      <div class="panel-header">
+        <span>Параметры</span>
+      </div>
+      <div class="panel-body">
+        <div id="inspectorContent"></div>
+
+        <div class="stats-box">
+          <div class="stats-row"><span>Всего объектов:</span><strong id="statTotal">0</strong></div>
+          <div class="stats-row"><span>Растительность:</span><strong id="statCactus">0</strong></div>
+          <div class="stats-row"><span>Птеродактили:</span><strong id="statPtero">0</strong></div>
+          <div class="stats-row"><span>Носороги:</span><strong id="statRhino">0</strong></div>
+        </div>
+
+        <details class="json-preview-wrap">
+          <summary>Просмотр JSON</summary>
+          <textarea id="jsonPreview" class="json-preview" readonly></textarea>
+        </details>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // 1. Точные игровые спрайты из index.html для превью на таймлайне и в палитре
+    const CACTUS_SPRITES = [
+      [
+        "...##.......",
+        "...##.#.....",
+        ".#.##.#.....",
+        ".#.####.##..",
+        ".####...##.#",
+        "...##...####",
+        "...##...##..",
+        "...##...##.."
+      ],
+      [
+        "...##...",
+        "...##.#.",
+        ".#.##.#.",
+        ".#.####.",
+        ".####...",
+        "...##...",
+        "...##...",
+        "...##...",
+        "...##..."
+      ],
+      [
+        "..........##...",
+        "..........##...",
+        "..........##.#.",
+        "..##....#.##.#.",
+        "..##.#..#.####.",
+        "#.####..####...",
+        "####......##...",
+        "..##......##...",
+        "..##......##..."
+      ],
+      [
+        ".....#.....",
+        ".....#.#...",
+        ".....##....",
+        "..#..#.....",
+        "...#.#.....",
+        "....##..#..",
+        ".....#.#...",
+        ".....##....",
+        ".....#....."
+      ]
+    ];
+
+    const CACTUS_NAMES = ['Кактус 1', 'Высокий', 'Двойной', 'Дерево'];
+
+    const PTERO_SPRITE = [
+      '........##..',
+      '.......###..',
+      '....#.####..',
+      '..###.##....',
+      '#####.####..',
+      '...#########',
+      '.....#####..',
+      '............'
+    ];
+
+    const RHINO_SPRITE = [
+      "...................",
+      "....#.#............",
+      "....###..######....",
+      "#..#############...",
+      "#################..",
+      "#####.############.",
+      ".#################.",
+      ".#################.",
+      "..####.###########.",
+      ".......###########.",
+      ".......##.......##."
+    ];
+
+    // 2. Шаблоны палитры (что можно быстро поставить на таймлайн)
+    const PALETTE_PRESETS = {
+      cactus: CACTUS_SPRITES.map((_, index) => ({
+        key: 'cactus_' + index,
+        label: CACTUS_NAMES[index] || ('Кактус ' + (index + 1)),
+        sub: 'на земле',
+        sprite: CACTUS_SPRITES[index],
+        color: '#15803d',
+        create: (time) => ([{
+          time,
+          type: 'cactus',
+          spriteIndex: index,
+          color: '#15803d'
+        }])
+      })),
+      ptero: [
+        {
+          key: 'ptero_low',
+          label: 'Птеро низкий',
+          sub: 'высота 4 (+20)',
+          sprite: PTERO_SPRITE,
+          color: '#475569',
+          create: (time) => ([{
+            time,
+            type: 'ptero',
+            altitude: 4,
+            flySpeed: 150,
+            color: '#475569'
+          }])
+        },
+        {
+          key: 'ptero_mid',
+          label: 'Птеро зелёный',
+          sub: 'высота 22',
+          sprite: PTERO_SPRITE,
+          color: '#27ae60',
+          create: (time) => ([{
+            time,
+            type: 'ptero',
+            altitude: 22,
+            flySpeed: 150,
+            color: '#27ae60'
+          }])
+        },
+        {
+          key: 'ptero_high',
+          label: 'Птеро высокий',
+          sub: 'высота 48 (+20)',
+          sprite: PTERO_SPRITE,
+          color: '#475569',
+          wide: true,
+          create: (time) => ([{
+            time,
+            type: 'ptero',
+            altitude: 48,
+            flySpeed: 150,
+            color: '#475569'
+          }])
+        }
+      ],
+      rhino: [
+        {
+          key: 'rhino_big',
+          label: 'Большой',
+          sub: '3px · 85 px/с',
+          sprite: RHINO_SPRITE,
+          color: '#9ca3af',
+          create: (time) => ([{
+            time,
+            type: 'rhino',
+            pixelSize: 3,
+            runSpeed: 85,
+            animFps: 8,
+            color: '#9ca3af'
+          }])
+        },
+        {
+          key: 'rhino_fast',
+          label: 'Быстрый мал.',
+          sub: '2.5px · 170 px/с',
+          sprite: RHINO_SPRITE,
+          color: '#6b7280',
+          create: (time) => ([{
+            time,
+            type: 'rhino',
+            pixelSize: 2.5,
+            runSpeed: 170,
+            animFps: 10,
+            color: '#6b7280'
+          }])
+        },
+        {
+          key: 'rhino_slow',
+          label: 'Медленный мал.',
+          sub: '2.5px · 40 px/с',
+          sprite: RHINO_SPRITE,
+          color: '#4b5563',
+          wide: true,
+          create: (time) => ([{
+            time,
+            type: 'rhino',
+            pixelSize: 2.5,
+            runSpeed: 40,
+            animFps: 6,
+            color: '#4b5563'
+          }])
+        },
+        {
+          key: 'rhino_herd',
+          label: 'Стайка носорогов (×3)',
+          sub: 'большой + быстрый + медленный',
+          sprite: RHINO_SPRITE,
+          color: '#6b7280',
+          wide: true,
+          create: (time) => ([
+            { time, type: 'rhino', pixelSize: 3, runSpeed: 85, animFps: 8, color: '#9ca3af' },
+            { time: clampTime(time + 0.2), type: 'rhino', pixelSize: 2.5, runSpeed: 170, animFps: 10, color: '#6b7280' },
+            { time: clampTime(time + 0.4), type: 'rhino', pixelSize: 2.5, runSpeed: 40, animFps: 6, color: '#4b5563' }
+          ])
+        }
+      ]
+    };
+
+    // 3. Состояние редактора
+    const state = {
+      name: 'Уровень 1',
+      duration: 60,
+      baseSpeed: 300,
+      pxPerSec: 72,
+      selectedPresetKey: 'cactus_0',
+      selectedEventId: null,
+      nextId: 1,
+      events: []
+    };
+
+    // Элементы интерфейса
+    const levelNameInput = document.getElementById('levelName');
+    const levelDurationInput = document.getElementById('levelDuration');
+    const levelBaseSpeedInput = document.getElementById('levelBaseSpeed');
+    const zoomSelect = document.getElementById('zoomSelect');
+    const timelineCanvas = document.getElementById('timelineCanvas');
+    const rulerCol = document.getElementById('rulerCol');
+    const laneCactus = document.getElementById('laneCactus');
+    const lanePtero = document.getElementById('lanePtero');
+    const laneRhino = document.getElementById('laneRhino');
+    const hoverGuide = document.getElementById('hoverGuide');
+    const hoverGuideBadge = document.getElementById('hoverGuideBadge');
+    const inspectorContent = document.getElementById('inspectorContent');
+    const jsonPreview = document.getElementById('jsonPreview');
+    const toastEl = document.getElementById('toast');
+
+    const TOP_PAD = 24;
+    const BOTTOM_PAD = 24;
+
+    function roundTime(t) {
+      return Math.round(t * 10) / 10;
+    }
+
+    function clampTime(t) {
+      return roundTime(Math.max(0, Math.min(state.duration, t)));
+    }
+
+    function timeToY(t) {
+      return TOP_PAD + t * state.pxPerSec;
+    }
+
+    function yToTime(y) {
+      return clampTime((y - TOP_PAD) / state.pxPerSec);
+    }
+
+    function getAllPresets() {
+      return [
+        ...PALETTE_PRESETS.cactus,
+        ...PALETTE_PRESETS.ptero,
+        ...PALETTE_PRESETS.rhino
+      ];
+    }
+
+    function getActivePreset() {
+      return getAllPresets().find(p => p.key === state.selectedPresetKey) || PALETTE_PRESETS.cactus[0];
+    }
+
+    function showToast(message) {
+      toastEl.textContent = message;
+      toastEl.classList.add('show');
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    // Рисует мини-канвас с пиксельным спрайтом
+    function createSpriteCanvas(sprite, color, maxW = 44, maxH = 26) {
+      const cols = sprite[0].length;
+      const rows = sprite.length;
+      const pixel = Math.max(1, Math.floor(Math.min(maxW / cols, maxH / rows)));
+      const c = document.createElement('canvas');
+      c.width = cols * pixel;
+      c.height = rows * pixel;
+      c.className = 'sprite-preview';
+      const cctx = c.getContext('2d');
+      cctx.fillStyle = color;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          if (sprite[r][col] === '#') {
+            cctx.fillRect(col * pixel, r * pixel, pixel, pixel);
+          }
+        }
+      }
+      return c;
+    }
+
+    function getEventSprite(ev) {
+      if (ev.type === 'cactus') {
+        return CACTUS_SPRITES[ev.spriteIndex] || CACTUS_SPRITES[0];
+      }
+      if (ev.type === 'ptero') {
+        return PTERO_SPRITE;
+      }
+      return RHINO_SPRITE;
+    }
+
+    function getEventTitle(ev) {
+      if (ev.type === 'cactus') {
+        return CACTUS_NAMES[ev.spriteIndex] || ('Кактус ' + (ev.spriteIndex + 1));
+      }
+      if (ev.type === 'ptero') {
+        if (ev.altitude === 22) return 'Птеро зелёный';
+        if (ev.altitude <= 10) return 'Птеро низкий';
+        return 'Птеро высокий';
+      }
+      return ev.pixelSize >= 3 ? 'Носорог большой' : 'Носорог мал.';
+    }
+
+    function getEventMeta(ev) {
+      if (ev.type === 'cactus') {
+        return 'спрайт #' + ev.spriteIndex;
+      }
+      if (ev.type === 'ptero') {
+        return 'высота ' + ev.altitude + ' · ' + ev.flySpeed + ' px/с';
+      }
+      return ev.pixelSize + 'px · ' + ev.runSpeed + ' px/с · ' + ev.animFps + ' fps';
+    }
+
+    // 4. Отрисовка палитры спрайтов
+    function renderPalette() {
+      const containers = {
+        cactus: document.getElementById('paletteCactus'),
+        ptero: document.getElementById('palettePtero'),
+        rhino: document.getElementById('paletteRhino')
+      };
+
+      for (const group of ['cactus', 'ptero', 'rhino']) {
+        containers[group].innerHTML = '';
+        for (const preset of PALETTE_PRESETS[group]) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'palette-item' +
+            (preset.wide ? ' palette-item-wide' : '') +
+            (preset.key === state.selectedPresetKey ? ' active' : '');
+
+          btn.appendChild(createSpriteCanvas(preset.sprite, preset.color, 44, 24));
+
+          const textWrap = document.createElement('div');
+          const lbl = document.createElement('div');
+          lbl.className = 'palette-label';
+          lbl.textContent = preset.label;
+          const sub = document.createElement('div');
+          sub.className = 'palette-sub';
+          sub.textContent = preset.sub;
+          textWrap.appendChild(lbl);
+          textWrap.appendChild(sub);
+          btn.appendChild(textWrap);
+
+          btn.addEventListener('click', () => {
+            state.selectedPresetKey = preset.key;
+            renderPalette();
+          });
+
+          containers[group].appendChild(btn);
+        }
+      }
+    }
+
+    // 5. Отрисовка вертикальной шкалы таймлайна и всех событий
+    function renderTimeline() {
+      const totalHeight = TOP_PAD + state.duration * state.pxPerSec + BOTTOM_PAD;
+      timelineCanvas.style.height = totalHeight + 'px';
+
+      // Очищаем старые деления и линии сетки
+      rulerCol.innerHTML = '';
+      timelineCanvas.querySelectorAll('.grid-line').forEach(el => el.remove());
+
+      for (let sec = 0; sec <= state.duration; sec += 0.5) {
+        const y = timeToY(sec);
+        const isWhole = Math.abs(sec - Math.round(sec)) < 0.001;
+        const isMajor = isWhole && (sec % 5 === 0);
+
+        const line = document.createElement('div');
+        line.className = 'grid-line' + (isMajor ? ' major' : '');
+        line.style.top = y + 'px';
+        timelineCanvas.appendChild(line);
+
+        if (isWhole) {
+          const tick = document.createElement('div');
+          tick.className = 'tick-label' + (isMajor ? ' major' : '');
+          tick.style.top = y + 'px';
+          tick.textContent = sec + 's';
+          rulerCol.appendChild(tick);
+        }
+      }
+
+      // Отрисовываем карточки событий по дорожкам
+      laneCactus.innerHTML = '';
+      lanePtero.innerHTML = '';
+      laneRhino.innerHTML = '';
+
+      const laneMap = {
+        cactus: laneCactus,
+        ptero: lanePtero,
+        rhino: laneRhino
+      };
+
+      const sorted = [...state.events].sort((a, b) => a.time - b.time);
+
+      for (const ev of sorted) {
+        const chip = document.createElement('div');
+        chip.className = 'event-chip' + (ev.id === state.selectedEventId ? ' selected' : '');
+        chip.style.top = timeToY(ev.time) + 'px';
+        chip.dataset.id = ev.id;
+
+        const timeBadge = document.createElement('span');
+        timeBadge.className = 'event-chip-time';
+        timeBadge.textContent = ev.time.toFixed(1) + 's';
+
+        const preview = createSpriteCanvas(getEventSprite(ev), ev.color, 34, 20);
+
+        const info = document.createElement('div');
+        info.className = 'event-chip-info';
+        const title = document.createElement('div');
+        title.className = 'event-chip-title';
+        title.textContent = getEventTitle(ev);
+        const meta = document.createElement('div');
+        meta.className = 'event-chip-meta';
+        meta.textContent = getEventMeta(ev);
+        info.appendChild(title);
+        info.appendChild(meta);
+
+        chip.appendChild(timeBadge);
+        chip.appendChild(preview);
+        chip.appendChild(info);
+
+        // Перетаскивание по вертикали и выбор
+        chip.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          state.selectedEventId = ev.id;
+          renderTimeline();
+          renderInspector();
+
+          const startY = e.clientY;
+          const startTime = ev.time;
+          let moved = false;
+
+          const activeChip = timelineCanvas.querySelector(`.event-chip[data-id="${ev.id}"]`);
+          if (activeChip) activeChip.classList.add('dragging');
+
+          function onMove(moveEvent) {
+            const dy = moveEvent.clientY - startY;
+            if (Math.abs(dy) > 2) moved = true;
+            ev.time = clampTime(startTime + dy / state.pxPerSec);
+            if (activeChip) {
+              activeChip.style.top = timeToY(ev.time) + 'px';
+              const badge = activeChip.querySelector('.event-chip-time');
+              if (badge) badge.textContent = ev.time.toFixed(1) + 's';
+            }
+            const timeInput = document.getElementById('inspTime');
+            if (timeInput) timeInput.value = ev.time.toFixed(1);
+            updateJsonPreview();
+          }
+
+          function onUp() {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            if (activeChip) activeChip.classList.remove('dragging');
+            if (moved) {
+              renderTimeline();
+              renderInspector();
+            }
+          }
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+
+        laneMap[ev.type].appendChild(chip);
+      }
+
+      updateStatsAndJson();
+    }
+
+    // 6. Отрисовка правого инспектора параметров
+    function renderInspector() {
+      const ev = state.events.find(item => item.id === state.selectedEventId);
+
+      if (!ev) {
+        inspectorContent.innerHTML = `
+          <div class="empty-state">
+            Выбери любой спрайт на таймлайне, чтобы настроить его время, высоту, скорость или цвет.<br><br>
+            Клик по пустому месту на таймлайне добавляет выбранный слева спрайт.
+          </div>
+        `;
+        return;
+      }
+
+      let specificHtml = '';
+
+      if (ev.type === 'cactus') {
+        specificHtml = `
+          <div class="field">
+            <label>Вид растительности</label>
+            <div id="cactusPicker" class="sprite-picker"></div>
+          </div>
+        `;
+      } else if (ev.type === 'ptero') {
+        specificHtml = `
+          <div class="field-row">
+            <div class="field">
+              <label for="inspAltitude">Высота над землёй</label>
+              <select id="inspAltitude">
+                <option value="4" ${ev.altitude === 4 ? 'selected' : ''}>4 (низкий)</option>
+                <option value="22" ${ev.altitude === 22 ? 'selected' : ''}>22 (средний)</option>
+                <option value="48" ${ev.altitude === 48 ? 'selected' : ''}>48 (высокий)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="inspFlySpeed">Скорость (px/с)</label>
+              <input id="inspFlySpeed" type="number" min="0" max="600" step="5" value="${ev.flySpeed}">
+            </div>
+          </div>
+        `;
+      } else if (ev.type === 'rhino') {
+        specificHtml = `
+          <div class="field-row">
+            <div class="field">
+              <label for="inspPixelSize">Размер пикселя</label>
+              <input id="inspPixelSize" type="number" min="1.5" max="5" step="0.1" value="${ev.pixelSize}">
+            </div>
+            <div class="field">
+              <label for="inspRunSpeed">Скорость (px/с)</label>
+              <input id="inspRunSpeed" type="number" min="10" max="500" step="5" value="${ev.runSpeed}">
+            </div>
+          </div>
+          <div class="field">
+            <label for="inspAnimFps">Анимация (fps)</label>
+            <input id="inspAnimFps" type="number" min="2" max="20" step="1" value="${ev.animFps}">
+          </div>
+        `;
+      }
+
+      inspectorContent.innerHTML = `
+        <div class="inspector-section">
+          <div class="field">
+            <label for="inspTime">Время появления (сек)</label>
+            <input id="inspTime" type="number" min="0" max="${state.duration}" step="0.1" value="${ev.time.toFixed(1)}">
+          </div>
+
+          ${specificHtml}
+
+          <div class="field">
+            <label>Цвет спрайта</label>
+            <div class="color-row">
+              <input id="inspColorPicker" type="color" value="${ev.color}">
+              <input id="inspColorText" type="text" value="${ev.color}">
+            </div>
+          </div>
+
+          <div class="inspector-actions">
+            <button id="dupEventBtn" class="btn" type="button">Дублировать (+1с)</button>
+            <button id="delEventBtn" class="btn btn-danger" type="button">Удалить</button>
+          </div>
+        </div>
+      `;
+
+      // Привязываем обработчики полей инспектора
+      document.getElementById('inspTime').addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!Number.isNaN(val)) {
+          ev.time = clampTime(val);
+          renderTimeline();
+        }
+      });
+
+      const colorPicker = document.getElementById('inspColorPicker');
+      const colorText = document.getElementById('inspColorText');
+      colorPicker.addEventListener('input', (e) => {
+        ev.color = e.target.value;
+        colorText.value = ev.color;
+        renderTimeline();
+      });
+      colorText.addEventListener('change', (e) => {
+        ev.color = e.target.value.trim() || ev.color;
+        if (/^#[0-9a-f]{6}$/i.test(ev.color)) {
+          colorPicker.value = ev.color;
+        }
+        renderTimeline();
+      });
+
+      if (ev.type === 'cactus') {
+        const picker = document.getElementById('cactusPicker');
+        CACTUS_SPRITES.forEach((sprite, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sprite-pick-btn' + (ev.spriteIndex === idx ? ' active' : '');
+          btn.appendChild(createSpriteCanvas(sprite, ev.color, 34, 22));
+          const span = document.createElement('span');
+          span.textContent = '#' + idx;
+          btn.appendChild(span);
+          btn.addEventListener('click', () => {
+            ev.spriteIndex = idx;
+            renderTimeline();
+            renderInspector();
+          });
+          picker.appendChild(btn);
+        });
+      } else if (ev.type === 'ptero') {
+        document.getElementById('inspAltitude').addEventListener('change', (e) => {
+          ev.altitude = Number(e.target.value);
+          // Автоматически подсказываем цвет: 22 — зелёный, остальные — серый
+          ev.color = ev.altitude === 22 ? '#27ae60' : '#475569';
+          renderTimeline();
+          renderInspector();
+        });
+        document.getElementById('inspFlySpeed').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!Number.isNaN(val)) {
+            ev.flySpeed = Math.max(0, val);
+            renderTimeline();
+          }
+        });
+      } else if (ev.type === 'rhino') {
+        document.getElementById('inspPixelSize').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!Number.isNaN(val) && val >= 1) {
+            ev.pixelSize = val;
+            renderTimeline();
+          }
+        });
+        document.getElementById('inspRunSpeed').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!Number.isNaN(val) && val >= 0) {
+            ev.runSpeed = val;
+            renderTimeline();
+          }
+        });
+        document.getElementById('inspAnimFps').addEventListener('input', (e) => {
+          const val = parseInt(e.target.value, 10);
+          if (!Number.isNaN(val) && val >= 1) {
+            ev.animFps = val;
+            renderTimeline();
+          }
+        });
+      }
+
+      document.getElementById('dupEventBtn').addEventListener('click', () => {
+        const copy = { ...ev, id: 'e' + (state.nextId++), time: clampTime(ev.time + 1.0) };
+        state.events.push(copy);
+        state.selectedEventId = copy.id;
+        renderTimeline();
+        renderInspector();
+      });
+
+      document.getElementById('delEventBtn').addEventListener('click', deleteSelectedEvent);
+    }
+
+    function deleteSelectedEvent() {
+      if (!state.selectedEventId) return;
+      state.events = state.events.filter(item => item.id !== state.selectedEventId);
+      state.selectedEventId = null;
+      renderTimeline();
+      renderInspector();
+    }
+
+    // 7. Сборка JSON-объекта уровня для сохранения и подгрузки в index.html
+    function buildLevelData() {
+      const sorted = [...state.events]
+        .sort((a, b) => a.time - b.time)
+        .map(({ id, ...rest }) => rest);
+
+      return {
+        version: 1,
+        name: state.name,
+        duration: state.duration,
+        baseSpeed: state.baseSpeed,
+        events: sorted
+      };
+    }
+
+    function updateJsonPreview() {
+      jsonPreview.value = JSON.stringify(buildLevelData(), null, 2);
+    }
+
+    function updateStatsAndJson() {
+      document.getElementById('statTotal').textContent = state.events.length;
+      document.getElementById('statCactus').textContent = state.events.filter(e => e.type === 'cactus').length;
+      document.getElementById('statPtero').textContent = state.events.filter(e => e.type === 'ptero').length;
+      document.getElementById('statRhino').textContent = state.events.filter(e => e.type === 'rhino').length;
+      updateJsonPreview();
+    }
+
+    // 8. Клик по таймлайну — добавление выбранного спрайта на нужную секунду
+    [laneCactus, lanePtero, laneRhino].forEach(lane => {
+      lane.addEventListener('mousemove', (e) => {
+        const rect = timelineCanvas.getBoundingClientRect();
+        const y = e.clientY - rect.top;
+        const t = yToTime(y);
+        hoverGuide.style.display = 'block';
+        hoverGuide.style.top = timeToY(t) + 'px';
+        hoverGuideBadge.textContent = t.toFixed(1) + 's';
+      });
+
+      lane.addEventListener('click', (e) => {
+        if (e.target.closest('.event-chip')) return;
+        const rect = timelineCanvas.getBoundingClientRect();
+        const t = yToTime(e.clientY - rect.top);
+        const preset = getActivePreset();
+        const created = preset.create(t);
+
+        let lastId = null;
+        for (const item of created) {
+          const ev = { id: 'e' + (state.nextId++), ...item };
+          state.events.push(ev);
+          lastId = ev.id;
+        }
+        state.selectedEventId = lastId;
+        renderTimeline();
+        renderInspector();
+      });
+    });
+
+    timelineCanvas.addEventListener('mouseleave', () => {
+      hoverGuide.style.display = 'none';
+    });
+
+    // Удаление выбранного объекта клавишей Delete / Backspace (вне полей ввода)
+    document.addEventListener('keydown', (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (state.selectedEventId) {
+          e.preventDefault();
+          deleteSelectedEvent();
+        }
+      }
+    });
+
+    // 9. Настройки уровня в верхней панели
+    levelNameInput.addEventListener('input', (e) => {
+      state.name = e.target.value || 'Уровень 1';
+      updateJsonPreview();
+    });
+
+    levelDurationInput.addEventListener('change', (e) => {
+      const val = Math.max(10, Math.min(300, Number(e.target.value) || 60));
+      state.duration = val;
+      e.target.value = val;
+      for (const ev of state.events) {
+        ev.time = clampTime(ev.time);
+      }
+      renderTimeline();
+      renderInspector();
+    });
+
+    levelBaseSpeedInput.addEventListener('change', (e) => {
+      const val = Math.max(150, Math.min(720, Number(e.target.value) || 300));
+      state.baseSpeed = val;
+      e.target.value = val;
+      updateJsonPreview();
+    });
+
+    zoomSelect.addEventListener('change', (e) => {
+      state.pxPerSec = Number(e.target.value);
+      renderTimeline();
+    });
+
+    // 10. Экспорт и импорт JSON, пример уровня и очистка
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const data = buildLevelData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeName = (state.name || 'level').toLowerCase().replace(/[^a-z0-9а-яё_-]+/gi, '_');
+      a.href = url;
+      a.download = safeName + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Сохранено в ' + a.download);
+    });
+
+    const importFileInput = document.getElementById('importFile');
+    document.getElementById('importBtn').addEventListener('click', () => {
+      importFileInput.value = '';
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          loadLevelData(parsed);
+          showToast('Загружен уровень: ' + state.name);
+        } catch (err) {
+          showToast('Ошибка: некорректный JSON файл');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      state.events = [];
+      state.selectedEventId = null;
+      renderTimeline();
+      renderInspector();
+      showToast('Таймлайн очищен');
+    });
+
+    document.getElementById('sampleBtn').addEventListener('click', () => {
+      loadLevelData({
+        version: 1,
+        name: 'Демо-уровень',
+        duration: 60,
+        baseSpeed: 300,
+        events: [
+          { time: 2.0, type: 'cactus', spriteIndex: 0, color: '#15803d' },
+          { time: 4.5, type: 'cactus', spriteIndex: 3, color: '#15803d' },
+          { time: 7.5, type: 'ptero', altitude: 4, flySpeed: 150, color: '#475569' },
+          { time: 11.0, type: 'ptero', altitude: 22, flySpeed: 150, color: '#27ae60' },
+          { time: 14.5, type: 'cactus', spriteIndex: 2, color: '#15803d' },
+          { time: 18.0, type: 'rhino', pixelSize: 3, runSpeed: 85, animFps: 8, color: '#9ca3af' },
+          { time: 18.2, type: 'rhino', pixelSize: 2.5, runSpeed: 170, animFps: 10, color: '#6b7280' },
+          { time: 18.4, type: 'rhino', pixelSize: 2.5, runSpeed: 40, animFps: 6, color: '#4b5563' },
+          { time: 23.0, type: 'ptero', altitude: 48, flySpeed: 150, color: '#475569' },
+          { time: 27.0, type: 'cactus', spriteIndex: 1, color: '#15803d' }
+        ]
+      });
+      showToast('Загружен пример уровня');
+    });
+
+    function loadLevelData(data) {
+      state.name = typeof data.name === 'string' ? data.name : 'Уровень 1';
+      state.duration = Number(data.duration) || 60;
+      state.baseSpeed = Number(data.baseSpeed) || 300;
+      levelNameInput.value = state.name;
+      levelDurationInput.value = state.duration;
+      levelBaseSpeedInput.value = state.baseSpeed;
+
+      state.events = Array.isArray(data.events)
+        ? data.events.map(item => ({ id: 'e' + (state.nextId++), ...item, time: clampTime(Number(item.time) || 0) }))
+        : [];
+      state.selectedEventId = null;
+      renderTimeline();
+      renderInspector();
+    }
+
+    // Стартовая отрисовка
+    renderPalette();
+    renderTimeline();
+    renderInspector();
+  </script>
+</body>
+
+</html>
