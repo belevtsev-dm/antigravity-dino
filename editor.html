@@ -163,11 +163,10 @@
     .workspace {
       flex: 1;
       display: grid;
-      grid-template-columns: 250px 1fr 300px;
+      grid-template-columns: 245px 1fr 295px;
       min-height: 0;
     }
 
-    /* Левая панель: палитра спрайтов */
     .panel {
       background: var(--surface);
       display: flex;
@@ -283,84 +282,126 @@
     .sprite-preview {
       image-rendering: pixelated;
       display: block;
-    }
-
-    /* Центральная панель: вертикальный таймлайн */
-    .timeline-column {
-      display: flex;
-      flex-direction: column;
-      min-height: 0;
-      background: var(--bg);
-    }
-
-    .timeline-header {
-      display: grid;
-      grid-template-columns: 64px 1fr 1fr 1fr;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding-right: 14px;
       flex-shrink: 0;
     }
 
-    .lane-title {
-      padding: 10px 8px;
+    /* Центральная панель: горизонтальный таймлайн */
+    .timeline-column {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg);
+      padding: 16px;
+      gap: 10px;
+    }
+
+    .timeline-tip {
       font-size: 12px;
-      font-weight: 700;
       color: var(--muted);
-      text-align: center;
-      border-left: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
     }
 
-    .lane-title:first-child {
-      border-left: none;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-
-    .timeline-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 14px 14px 40px 14px;
-      position: relative;
-    }
-
-    .timeline-canvas {
-      position: relative;
-      display: grid;
-      grid-template-columns: 64px 1fr 1fr 1fr;
+    .timeline-frame {
+      display: flex;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
       box-shadow: var(--shadow);
       overflow: hidden;
+      min-height: 0;
+    }
+
+    /* Фиксированная левая колонка названий дорожек */
+    .track-sidebar {
+      width: 132px;
+      flex-shrink: 0;
+      background: var(--surface-soft);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .track-sidebar-ruler {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .track-sidebar-label {
+      height: 124px;
+      padding: 0 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .track-sidebar-label:last-child {
+      border-bottom: none;
+    }
+
+    .track-sidebar-label strong {
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .track-sidebar-label span {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Прокручиваемая горизонтальная часть таймлайна */
+    .timeline-scroll {
+      flex: 1;
+      overflow-x: auto;
+      overflow-y: hidden;
+      position: relative;
+    }
+
+    .timeline-canvas {
+      position: relative;
+      display: flex;
+      flex-direction: column;
       user-select: none;
     }
 
-    .ruler-col {
+    .ruler-row {
       position: relative;
+      height: 36px;
       background: var(--surface-soft);
-      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
     }
 
-    .lane-col {
+    .lane-row {
       position: relative;
-      border-right: 1px solid var(--border);
+      height: 124px;
+      border-bottom: 1px solid var(--border);
       cursor: crosshair;
     }
 
-    .lane-col:last-child {
-      border-right: none;
+    .lane-row:last-child {
+      border-bottom: none;
     }
 
-    .lane-col:hover {
+    .lane-row:hover {
       background: rgba(39, 174, 96, 0.025);
     }
 
     .tick-label {
       position: absolute;
-      left: 0;
-      right: 8px;
-      transform: translateY(-50%);
-      text-align: right;
+      top: 50%;
+      transform: translate(-50%, -50%);
       font-size: 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       color: var(--muted);
@@ -374,9 +415,9 @@
 
     .grid-line {
       position: absolute;
-      left: 64px;
-      right: 0;
-      height: 1px;
+      top: 36px;
+      bottom: 0;
+      width: 1px;
       background: #f1f5f9;
       pointer-events: none;
     }
@@ -385,35 +426,36 @@
       background: #e2e8f0;
     }
 
-    /* Карточка события на таймлайне */
+    /* Карточка события на горизонтальной дорожке */
     .event-chip {
       position: absolute;
-      left: 8px;
-      right: 8px;
-      transform: translateY(-50%);
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 5px 8px;
-      border-radius: 8px;
+      gap: 6px;
+      height: 44px;
+      padding: 4px 8px 4px 7px;
+      border-radius: 7px;
       border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
       background: var(--surface);
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
       cursor: grab;
       z-index: 2;
+      white-space: nowrap;
       transition: box-shadow 0.1s, border-color 0.1s;
     }
 
     .event-chip:hover {
       border-color: #6b7280;
-      z-index: 3;
+      border-left-color: var(--accent);
+      z-index: 4;
     }
 
     .event-chip.selected {
       border-color: var(--accent);
       background: var(--accent-soft);
       box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.22);
-      z-index: 4;
+      z-index: 5;
     }
 
     .event-chip.dragging {
@@ -423,62 +465,65 @@
       z-index: 10;
     }
 
-    .event-chip-time {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--accent);
-      background: rgba(39, 174, 96, 0.1);
-      padding: 2px 5px;
-      border-radius: 4px;
-      flex-shrink: 0;
+    .event-chip-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
     }
 
-    .event-chip-info {
-      min-width: 0;
-      flex: 1;
+    .event-chip-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .event-chip-time {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(39, 174, 96, 0.12);
+      padding: 1px 4px;
+      border-radius: 4px;
     }
 
     .event-chip-title {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      color: var(--text);
     }
 
     .event-chip-meta {
       font-size: 10px;
       color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    /* Индикатор времени при наведении на таймлайн */
+    /* Вертикальная линия-ориентир при наведении */
     .hover-guide {
       position: absolute;
-      left: 0;
-      right: 0;
-      height: 1px;
+      top: 0;
+      bottom: 0;
+      width: 1px;
       background: var(--accent);
-      opacity: 0.55;
+      opacity: 0.6;
       pointer-events: none;
       display: none;
-      z-index: 5;
+      z-index: 6;
     }
 
     .hover-guide-badge {
       position: absolute;
-      left: 6px;
-      top: -10px;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
       background: var(--accent);
       color: #ffffff;
       font-size: 10px;
       font-weight: 700;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      padding: 1px 5px;
+      padding: 2px 5px;
       border-radius: 4px;
+      white-space: nowrap;
     }
 
     /* Правая панель: инспектор */
@@ -680,9 +725,9 @@
         <label class="meta-field">
           Масштаб:
           <select id="zoomSelect">
-            <option value="44">Компактно</option>
-            <option value="72" selected>Обычно</option>
-            <option value="110">Детально</option>
+            <option value="50">Компактно</option>
+            <option value="90" selected>Обычно</option>
+            <option value="150">Детально</option>
           </select>
         </label>
       </div>
@@ -697,7 +742,7 @@
     </div>
   </header>
 
-  <!-- Рабочая область: Палитра | Вертикальный таймлайн | Инспектор -->
+  <!-- Рабочая область: Палитра | Горизонтальный таймлайн | Инспектор -->
   <main class="workspace">
     <!-- 1. Левая панель: Палитра спрайтов -->
     <aside class="panel panel-left">
@@ -706,8 +751,8 @@
       </div>
       <div class="panel-body">
         <p class="palette-hint">
-          Выбери спрайт ниже и кликни по вертикальному таймлайну, чтобы поставить его на нужную секунду. Поставленные
-          элементы можно перетаскивать вверх и вниз.
+          Выбери спрайт ниже и кликни по горизонтальному таймлайну, чтобы поставить его на нужную секунду. Карточки
+          можно перетаскивать влево и вправо.
         </p>
 
         <div class="palette-group">
@@ -727,22 +772,39 @@
       </div>
     </aside>
 
-    <!-- 2. Центральная панель: Вертикальный таймлайн -->
+    <!-- 2. Центральная панель: Горизонтальный таймлайн (слева направо: 0s -> 60s) -->
     <section class="timeline-column">
-      <div class="timeline-header">
-        <div class="lane-title">Время</div>
-        <div class="lane-title">Растительность</div>
-        <div class="lane-title">Птеродактиль</div>
-        <div class="lane-title">Носорог</div>
+      <div class="timeline-tip">
+        <span>Горизонтальный таймлайн: прокручивай влево-вправо (колёсико мыши тоже крутит горизонтально)</span>
+        <span>Левый край карточки = точное время появления</span>
       </div>
-      <div id="timelineScroll" class="timeline-scroll">
-        <div id="timelineCanvas" class="timeline-canvas">
-          <div id="rulerCol" class="ruler-col"></div>
-          <div id="laneCactus" class="lane-col" data-lane="cactus"></div>
-          <div id="lanePtero" class="lane-col" data-lane="ptero"></div>
-          <div id="laneRhino" class="lane-col" data-lane="rhino"></div>
-          <div id="hoverGuide" class="hover-guide">
-            <span id="hoverGuideBadge" class="hover-guide-badge">0.0s</span>
+
+      <div class="timeline-frame">
+        <div class="track-sidebar">
+          <div class="track-sidebar-ruler">Время (с)</div>
+          <div class="track-sidebar-label">
+            <strong>Птеродактиль</strong>
+            <span>небо (высоты 4/22/48)</span>
+          </div>
+          <div class="track-sidebar-label">
+            <strong>Носорог</strong>
+            <span>бег по земле</span>
+          </div>
+          <div class="track-sidebar-label">
+            <strong>Растительность</strong>
+            <span>кактусы и деревья</span>
+          </div>
+        </div>
+
+        <div id="timelineScroll" class="timeline-scroll">
+          <div id="timelineCanvas" class="timeline-canvas">
+            <div id="rulerRow" class="ruler-row"></div>
+            <div id="lanePtero" class="lane-row" data-lane="ptero"></div>
+            <div id="laneRhino" class="lane-row" data-lane="rhino"></div>
+            <div id="laneCactus" class="lane-row" data-lane="cactus"></div>
+            <div id="hoverGuide" class="hover-guide">
+              <span id="hoverGuideBadge" class="hover-guide-badge">0.0s</span>
+            </div>
           </div>
         </div>
       </div>
@@ -976,7 +1038,7 @@
       name: 'Уровень 1',
       duration: 60,
       baseSpeed: 300,
-      pxPerSec: 72,
+      pxPerSec: 90,
       selectedPresetKey: 'cactus_0',
       selectedEventId: null,
       nextId: 1,
@@ -988,8 +1050,9 @@
     const levelDurationInput = document.getElementById('levelDuration');
     const levelBaseSpeedInput = document.getElementById('levelBaseSpeed');
     const zoomSelect = document.getElementById('zoomSelect');
+    const timelineScroll = document.getElementById('timelineScroll');
     const timelineCanvas = document.getElementById('timelineCanvas');
-    const rulerCol = document.getElementById('rulerCol');
+    const rulerRow = document.getElementById('rulerRow');
     const laneCactus = document.getElementById('laneCactus');
     const lanePtero = document.getElementById('lanePtero');
     const laneRhino = document.getElementById('laneRhino');
@@ -999,8 +1062,8 @@
     const jsonPreview = document.getElementById('jsonPreview');
     const toastEl = document.getElementById('toast');
 
-    const TOP_PAD = 24;
-    const BOTTOM_PAD = 24;
+    const LEFT_PAD = 28;
+    const RIGHT_PAD = 180;
 
     function roundTime(t) {
       return Math.round(t * 10) / 10;
@@ -1010,12 +1073,12 @@
       return roundTime(Math.max(0, Math.min(state.duration, t)));
     }
 
-    function timeToY(t) {
-      return TOP_PAD + t * state.pxPerSec;
+    function timeToX(t) {
+      return LEFT_PAD + t * state.pxPerSec;
     }
 
-    function yToTime(y) {
-      return clampTime((y - TOP_PAD) / state.pxPerSec);
+    function xToTime(x) {
+      return clampTime((x - LEFT_PAD) / state.pxPerSec);
     }
 
     function getAllPresets() {
@@ -1085,9 +1148,9 @@
         return 'спрайт #' + ev.spriteIndex;
       }
       if (ev.type === 'ptero') {
-        return 'высота ' + ev.altitude + ' · ' + ev.flySpeed + ' px/с';
+        return 'h:' + ev.altitude + ' · ' + ev.flySpeed;
       }
-      return ev.pixelSize + 'px · ' + ev.runSpeed + ' px/с · ' + ev.animFps + ' fps';
+      return ev.pixelSize + 'px · ' + ev.runSpeed + ' px/с';
     }
 
     // 4. Отрисовка палитры спрайтов
@@ -1130,35 +1193,35 @@
       }
     }
 
-    // 5. Отрисовка вертикальной шкалы таймлайна и всех событий
+    // 5. Отрисовка горизонтальной шкалы таймлайна и всех событий
     function renderTimeline() {
-      const totalHeight = TOP_PAD + state.duration * state.pxPerSec + BOTTOM_PAD;
-      timelineCanvas.style.height = totalHeight + 'px';
+      const totalWidth = LEFT_PAD + state.duration * state.pxPerSec + RIGHT_PAD;
+      timelineCanvas.style.width = totalWidth + 'px';
 
-      // Очищаем старые деления и линии сетки
-      rulerCol.innerHTML = '';
+      // Очищаем старые деления и вертикальные линии сетки
+      rulerRow.innerHTML = '';
       timelineCanvas.querySelectorAll('.grid-line').forEach(el => el.remove());
 
       for (let sec = 0; sec <= state.duration; sec += 0.5) {
-        const y = timeToY(sec);
+        const x = timeToX(sec);
         const isWhole = Math.abs(sec - Math.round(sec)) < 0.001;
         const isMajor = isWhole && (sec % 5 === 0);
 
         const line = document.createElement('div');
         line.className = 'grid-line' + (isMajor ? ' major' : '');
-        line.style.top = y + 'px';
+        line.style.left = x + 'px';
         timelineCanvas.appendChild(line);
 
         if (isWhole) {
           const tick = document.createElement('div');
           tick.className = 'tick-label' + (isMajor ? ' major' : '');
-          tick.style.top = y + 'px';
+          tick.style.left = x + 'px';
           tick.textContent = sec + 's';
-          rulerCol.appendChild(tick);
+          rulerRow.appendChild(tick);
         }
       }
 
-      // Отрисовываем карточки событий по дорожкам
+      // Отрисовываем карточки событий по 3 горизонтальным дорожкам
       laneCactus.innerHTML = '';
       lanePtero.innerHTML = '';
       laneRhino.innerHTML = '';
@@ -1169,43 +1232,62 @@
         rhino: laneRhino
       };
 
+      // Чтобы близкие события (например, стайка носорогов) не перекрывали друг друга,
+      // раскладываем их по 2 уровням высоты внутри дорожки (top: 12px / 64px)
+      const lastRowRight = {
+        cactus: [-Infinity, -Infinity],
+        ptero: [-Infinity, -Infinity],
+        rhino: [-Infinity, -Infinity]
+      };
+
       const sorted = [...state.events].sort((a, b) => a.time - b.time);
 
       for (const ev of sorted) {
+        const x = timeToX(ev.time);
+        const rows = lastRowRight[ev.type];
+        const rowIdx = x >= rows[0] ? 0 : (x >= rows[1] ? 1 : (rows[0] <= rows[1] ? 0 : 1));
+        rows[rowIdx] = x + 150;
+
         const chip = document.createElement('div');
         chip.className = 'event-chip' + (ev.id === state.selectedEventId ? ' selected' : '');
-        chip.style.top = timeToY(ev.time) + 'px';
+        chip.style.left = x + 'px';
+        chip.style.top = (rowIdx === 0 ? 14 : 66) + 'px';
         chip.dataset.id = ev.id;
 
-        const timeBadge = document.createElement('span');
-        timeBadge.className = 'event-chip-time';
-        timeBadge.textContent = ev.time.toFixed(1) + 's';
-
-        const preview = createSpriteCanvas(getEventSprite(ev), ev.color, 34, 20);
+        const preview = createSpriteCanvas(getEventSprite(ev), ev.color, 34, 22);
 
         const info = document.createElement('div');
         info.className = 'event-chip-info';
-        const title = document.createElement('div');
+
+        const topRow = document.createElement('div');
+        topRow.className = 'event-chip-top';
+        const timeBadge = document.createElement('span');
+        timeBadge.className = 'event-chip-time';
+        timeBadge.textContent = ev.time.toFixed(1) + 's';
+        const title = document.createElement('span');
         title.className = 'event-chip-title';
         title.textContent = getEventTitle(ev);
+        topRow.appendChild(timeBadge);
+        topRow.appendChild(title);
+
         const meta = document.createElement('div');
         meta.className = 'event-chip-meta';
         meta.textContent = getEventMeta(ev);
-        info.appendChild(title);
+
+        info.appendChild(topRow);
         info.appendChild(meta);
 
-        chip.appendChild(timeBadge);
         chip.appendChild(preview);
         chip.appendChild(info);
 
-        // Перетаскивание по вертикали и выбор
+        // Перетаскивание влево-вправо по горизонтальному таймлайну и выбор
         chip.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           state.selectedEventId = ev.id;
           renderTimeline();
           renderInspector();
 
-          const startY = e.clientY;
+          const startX = e.clientX;
           const startTime = ev.time;
           let moved = false;
 
@@ -1213,11 +1295,11 @@
           if (activeChip) activeChip.classList.add('dragging');
 
           function onMove(moveEvent) {
-            const dy = moveEvent.clientY - startY;
-            if (Math.abs(dy) > 2) moved = true;
-            ev.time = clampTime(startTime + dy / state.pxPerSec);
+            const dx = moveEvent.clientX - startX;
+            if (Math.abs(dx) > 2) moved = true;
+            ev.time = clampTime(startTime + dx / state.pxPerSec);
             if (activeChip) {
-              activeChip.style.top = timeToY(ev.time) + 'px';
+              activeChip.style.left = timeToX(ev.time) + 'px';
               const badge = activeChip.querySelector('.event-chip-time');
               if (badge) badge.textContent = ev.time.toFixed(1) + 's';
             }
@@ -1254,7 +1336,7 @@
         inspectorContent.innerHTML = `
           <div class="empty-state">
             Выбери любой спрайт на таймлайне, чтобы настроить его время, высоту, скорость или цвет.<br><br>
-            Клик по пустому месту на таймлайне добавляет выбранный слева спрайт.
+            Клик по пустому месту на дорожке добавляет выбранный слева спрайт.
           </div>
         `;
         return;
@@ -1329,7 +1411,6 @@
         </div>
       `;
 
-      // Привязываем обработчики полей инспектора
       document.getElementById('inspTime').addEventListener('input', (e) => {
         const val = parseFloat(e.target.value);
         if (!Number.isNaN(val)) {
@@ -1373,7 +1454,6 @@
       } else if (ev.type === 'ptero') {
         document.getElementById('inspAltitude').addEventListener('change', (e) => {
           ev.altitude = Number(e.target.value);
-          // Автоматически подсказываем цвет: 22 — зелёный, остальные — серый
           ev.color = ev.altitude === 22 ? '#27ae60' : '#475569';
           renderTimeline();
           renderInspector();
@@ -1455,21 +1535,21 @@
       updateJsonPreview();
     }
 
-    // 8. Клик по таймлайну — добавление выбранного спрайта на нужную секунду
-    [laneCactus, lanePtero, laneRhino].forEach(lane => {
+    // 8. Клик по горизонтальному таймлайну и прокрутка колёсиком мыши
+    [lanePtero, laneRhino, laneCactus].forEach(lane => {
       lane.addEventListener('mousemove', (e) => {
         const rect = timelineCanvas.getBoundingClientRect();
-        const y = e.clientY - rect.top;
-        const t = yToTime(y);
+        const x = e.clientX - rect.left;
+        const t = xToTime(x);
         hoverGuide.style.display = 'block';
-        hoverGuide.style.top = timeToY(t) + 'px';
+        hoverGuide.style.left = timeToX(t) + 'px';
         hoverGuideBadge.textContent = t.toFixed(1) + 's';
       });
 
       lane.addEventListener('click', (e) => {
         if (e.target.closest('.event-chip')) return;
         const rect = timelineCanvas.getBoundingClientRect();
-        const t = yToTime(e.clientY - rect.top);
+        const t = xToTime(e.clientX - rect.left);
         const preset = getActivePreset();
         const created = preset.create(t);
 
@@ -1489,7 +1569,15 @@
       hoverGuide.style.display = 'none';
     });
 
-    // Удаление выбранного объекта клавишей Delete / Backspace (вне полей ввода)
+    // Вертикальное колёсико мыши плавно крутит горизонтальный таймлайн влево-вправо
+    timelineScroll.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        timelineScroll.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    // Удаление выбранного объекта клавишей Delete / Backspace
     document.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
