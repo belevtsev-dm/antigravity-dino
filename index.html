@@ -162,6 +162,7 @@
     // 1. Получаем доступ к холсту (canvas) и его 2D-контексту для рисования
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
+    // ctx.imageSmoothingEnabled = true;
 
     // 2. Координата линии земли, размер пикселя и константы физики (в секундах)
     const GROUND_Y = 210;
@@ -441,7 +442,7 @@
     // 3 носорога выходят стайкой: быстрый маленький обгоняет большого, а медленный маленький отстаёт позади
     const RHINO_TYPES = [
       { pixelSize: PIXEL_SIZE, color: '#9ca3af', runSpeed: RHINO_RUN_SPEED, animFps: RHINO_ANIM_FPS, spawnOffsetX: 0 }, // Большой носорог
-      { pixelSize: 2.5, color: '#6b7280', runSpeed: RHINO_RUN_SPEED + 85, animFps: RHINO_ANIM_FPS + 2, spawnOffsetX: -105 }, // Быстрый маленький (обгоняет большого)
+      { pixelSize: 2.5, color: '#6b7280', runSpeed: RHINO_RUN_SPEED + 85, animFps: RHINO_ANIM_FPS + 2, spawnOffsetX: -125 }, // Быстрый маленький (обгоняет большого)
       { pixelSize: 2.5, color: '#4b5563', runSpeed: Math.max(20, RHINO_RUN_SPEED - 45), animFps: RHINO_ANIM_FPS - 2, spawnOffsetX: 175 }  // Медленный маленький (отстаёт позади)
     ];
 
