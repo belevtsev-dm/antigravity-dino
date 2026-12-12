@@ -104,9 +104,8 @@
       color: #6b7280;
     }
 
-    #muteBtn {
-      min-width: 105px;
-      text-align: center;
+    #muteBtn,
+    .action-btn {
       padding: 6px 12px;
       font-size: 0.85rem;
       color: #374151;
@@ -114,11 +113,45 @@
       border: 1px solid #d1d5db;
       border-radius: 6px;
       cursor: pointer;
-      transition: background-color 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
-    #muteBtn:hover {
+    #muteBtn {
+      min-width: 105px;
+      text-align: center;
+    }
+
+    #muteBtn:hover,
+    .action-btn:hover {
       background-color: #f9fafb;
+      border-color: #9ca3af;
+    }
+
+    .action-btn-primary {
+      color: #166534;
+      background-color: #ecfdf5;
+      border-color: #86efac;
+    }
+
+    .action-btn-primary:hover {
+      background-color: #dcfce7;
+      border-color: #27ae60;
+    }
+
+    .level-badge {
+      font-size: 0.82rem;
+      color: #6b7280;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+    }
+
+    .level-badge.loaded {
+      color: #166534;
+      background-color: #ecfdf5;
+      border-color: #86efac;
+      font-weight: 600;
     }
 
     .toggle {
@@ -139,7 +172,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 27</h1>
+  <h1>Google Dino — Шаг 29</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -156,6 +189,12 @@
       <input id="noCollisionToggle" type="checkbox">
       Без столкновений
     </label>
+  </div>
+  <div class="controls">
+    <button id="loadLevelBtn" class="action-btn action-btn-primary" type="button">Загрузить уровень (JSON)</button>
+    <input id="levelFileInput" type="file" accept=".json,application/json" hidden>
+    <button id="resetLevelBtn" class="action-btn" type="button" hidden>Случайный режим</button>
+    <span id="levelBadge" class="level-badge">Режим: случайный</span>
   </div>
 
   <script>
@@ -685,6 +724,80 @@
       noCollisionToggle.blur(); // Убираем фокус, чтобы Пробел не переключал чекбокс
     });
 
+    // 7.6. Загрузка уровня из JSON-файла (созданного в editor.html)
+    const loadLevelBtn = document.getElementById('loadLevelBtn');
+    const levelFileInput = document.getElementById('levelFileInput');
+    const resetLevelBtn = document.getElementById('resetLevelBtn');
+    const levelBadge = document.getElementById('levelBadge');
+
+    let loadedLevel = null;  // Объект загруженного уровня ({ name, duration, baseSpeed, events }) или null
+    let levelEventIndex = 0; // Индекс следующего события из loadedLevel.events
+    let levelElapsed = 0;    // Сколько секунд прошло с начала раунда (для точного спавна по таймлайну)
+
+    function getCurrentRoundDuration() {
+      return loadedLevel ? loadedLevel.duration : gameTime;
+    }
+
+    function getCurrentBaseSpeed() {
+      return loadedLevel ? loadedLevel.baseSpeed : BASE_SPEED;
+    }
+
+    function updateLevelBadge() {
+      if (loadedLevel) {
+        levelBadge.textContent = `Уровень: ${loadedLevel.name} (${loadedLevel.events.length} шт.)`;
+        levelBadge.classList.add('loaded');
+        resetLevelBtn.hidden = false;
+      } else {
+        levelBadge.textContent = 'Режим: случайный';
+        levelBadge.classList.remove('loaded');
+        resetLevelBtn.hidden = true;
+      }
+    }
+
+    loadLevelBtn.addEventListener('click', () => {
+      loadLevelBtn.blur();
+      levelFileInput.value = '';
+      levelFileInput.click();
+    });
+
+    levelFileInput.addEventListener('change', (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data || !Array.isArray(data.events)) {
+            throw new Error('Неверный формат уровня');
+          }
+
+          loadedLevel = {
+            name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : file.name.replace(/\.json$/i, ''),
+            duration: Math.max(5, Number(data.duration) || gameTime),
+            baseSpeed: Math.max(100, Number(data.baseSpeed) || BASE_SPEED),
+            events: [...data.events].sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0))
+          };
+
+          updateLevelBadge();
+          restartGame();
+          isStarted = false; // Ждём нажатия старта, чтобы игрок спокойно начал уровень с 0.0с
+        } catch (err) {
+          levelBadge.textContent = 'Ошибка чтения JSON';
+          levelBadge.classList.remove('loaded');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    resetLevelBtn.addEventListener('click', () => {
+      resetLevelBtn.blur();
+      loadedLevel = null;
+      updateLevelBadge();
+      restartGame();
+      isStarted = false;
+    });
+
     // 8. Препятствия (кактусы), декоративные камни, частицы пыли, всплывающий текст и таймер спавна
     let obstacles = [];      // Список всех препятствий на экране
     let spawnTimer = 1.0;    // Сколько секунд осталось до появления следующего препятствия
@@ -852,12 +965,14 @@
       isGameOver = false;
       isTimeUp = false;
       isPaused = false;
-      timeLeft = gameTime;
+      timeLeft = getCurrentRoundDuration();
       score = 0;
       peakScore = 0;
       lastMilestone = 0;
       rhinosSpawned = 0;
-      gameSpeed = BASE_SPEED;
+      levelEventIndex = 0;
+      levelElapsed = 0;
+      gameSpeed = getCurrentBaseSpeed();
       obstacles = [];
       particles = [];
       floatingTexts = [];
@@ -871,6 +986,70 @@
       setDashing(false);
       dino.animTimer = 0;
       dino.animFrame = 0;
+    }
+
+    // Создаёт препятствие по описанию события из загруженного JSON-уровня
+    function spawnFromLevelEvent(ev) {
+      if (ev.type === 'cactus') {
+        const index = Number(ev.spriteIndex) || 0;
+        const sprite = CACTUS_SPRITES[index] || CACTUS_SPRITES[0];
+        const width = sprite[0].length * PIXEL_SIZE;
+        const height = sprite.length * PIXEL_SIZE;
+
+        obstacles.push({
+          type: 'cactus',
+          x: canvas.width + 20,
+          y: GROUND_Y - height,
+          width: width,
+          height: height,
+          sprite: sprite,
+          speedMultiplier: 1,
+          color: ev.color || '#15803d'
+        });
+      } else if (ev.type === 'ptero') {
+        const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
+        const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
+        const altitude = Number.isFinite(Number(ev.altitude)) ? Number(ev.altitude) : 22;
+        const flySpeed = Number.isFinite(Number(ev.flySpeed)) ? Number(ev.flySpeed) : PTERO_FLY_SPEED;
+
+        obstacles.push({
+          type: 'ptero',
+          x: canvas.width + 20,
+          y: GROUND_Y - height - altitude,
+          width: width,
+          height: height,
+          altitude: altitude,
+          flySpeed: flySpeed,
+          frames: PTERO_SPRITES,
+          animTimer: 0,
+          animFrame: 0,
+          bonusAwarded: false,
+          speedMultiplier: 1.1,
+          color: ev.color || (altitude === 22 ? '#27ae60' : '#475569')
+        });
+      } else if (ev.type === 'rhino') {
+        const pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : PIXEL_SIZE;
+        const width = RHINO_SPRITES[0][0].length * pixelSize;
+        const height = RHINO_SPRITES[0].length * pixelSize;
+        const runSpeed = Number.isFinite(Number(ev.runSpeed)) ? Number(ev.runSpeed) : RHINO_RUN_SPEED;
+        const animFps = Number(ev.animFps) > 0 ? Number(ev.animFps) : RHINO_ANIM_FPS;
+
+        obstacles.push({
+          type: 'rhino',
+          x: canvas.width + 20,
+          y: GROUND_Y - height,
+          width: width,
+          height: height,
+          pixelSize: pixelSize,
+          runSpeed: runSpeed,
+          animFps: animFps,
+          frames: RHINO_SPRITES,
+          animTimer: 0,
+          animFrame: 0,
+          bonusAwarded: false,
+          color: ev.color || '#9ca3af'
+        });
+      }
     }
 
     // Функция создания нового случайного препятствия (кактуса, птеродактиля или носорога)
@@ -1113,8 +1292,8 @@
       }
 
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
-      // Базовая скорость игры всегда постоянна и равна BASE_SPEED (не растёт с очками)
-      const baseCurrentSpeed = BASE_SPEED;
+      // Базовая скорость игры постоянна (BASE_SPEED или baseSpeed из загруженного JSON-уровня)
+      const baseCurrentSpeed = getCurrentBaseSpeed();
       if (dino.isOnGround) {
         const speedBoost = dino.isDashing && !dino.isBraking ? DASH_SPEED_MULTIPLIER : 1;
         const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
@@ -1197,8 +1376,17 @@
         }
       }
 
-      // Новые препятствия создаём только пока бежим вперёд
-      if (gameSpeed > 20) {
+      // Если загружен JSON-уровень — выпускаем препятствия строго по таймлайну, иначе случайно
+      if (loadedLevel) {
+        levelElapsed += dt;
+        while (
+          levelEventIndex < loadedLevel.events.length &&
+          (Number(loadedLevel.events[levelEventIndex].time) || 0) <= levelElapsed
+        ) {
+          spawnFromLevelEvent(loadedLevel.events[levelEventIndex]);
+          levelEventIndex++;
+        }
+      } else if (gameSpeed > 20) {
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
           spawnObstacle();
@@ -1210,7 +1398,7 @@
       // Двигаем препятствия: кактусы стоят на земле (worldSpeed), а птеродактили и носороги двигаются сами!
       for (const obstacle of obstacles) {
         const obstacleSpeed = obstacle.type === 'ptero'
-          ? worldSpeed + PTERO_FLY_SPEED
+          ? worldSpeed + (obstacle.flySpeed ?? PTERO_FLY_SPEED)
           : obstacle.type === 'rhino'
             ? worldSpeed + obstacle.runSpeed
             : worldSpeed;
@@ -1439,7 +1627,7 @@
     function drawTimeBar() {
       const barHeight = 4;
       const barY = canvas.height - barHeight;
-      const progress = Math.max(0, timeLeft / gameTime);
+      const progress = Math.max(0, timeLeft / getCurrentRoundDuration());
 
       // Светлая подложка на всю ширину
       ctx.fillStyle = '#e5e7eb';
