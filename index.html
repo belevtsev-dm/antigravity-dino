@@ -730,9 +730,11 @@
     const resetLevelBtn = document.getElementById('resetLevelBtn');
     const levelBadge = document.getElementById('levelBadge');
 
-    let loadedLevel = null;  // Объект загруженного уровня ({ name, duration, baseSpeed, events }) или null
-    let levelEventIndex = 0; // Индекс следующего события из loadedLevel.events
-    let levelElapsed = 0;    // Сколько секунд прошло с начала раунда (для точного спавна по таймлайну)
+    let loadedLevel = null;     // Объект загруженного уровня ({ name, duration, baseSpeed, events, groundEvents, movingEvents }) или null
+    let levelGroundIndex = 0;   // Индекс следующей растительности (cactus)
+    let levelMovingIndex = 0;   // Индекс следующего подвижного объекта (ptero / rhino)
+    let levelElapsed = 0;       // Реальное время раунда (для ptero и rhino — они двигаются сами)
+    let levelGroundElapsed = 0; // «Время земли» (для растительности — останавливается, когда дино стоит!)
 
     function getCurrentRoundDuration() {
       return loadedLevel ? loadedLevel.duration : gameTime;
@@ -772,11 +774,15 @@
             throw new Error('Неверный формат уровня');
           }
 
+          const sortedEvents = [...data.events].sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0));
+
           loadedLevel = {
             name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : file.name.replace(/\.json$/i, ''),
             duration: Math.max(5, Number(data.duration) || gameTime),
             baseSpeed: Math.max(100, Number(data.baseSpeed) || BASE_SPEED),
-            events: [...data.events].sort((a, b) => (Number(a.time) || 0) - (Number(b.time) || 0))
+            events: sortedEvents,
+            groundEvents: sortedEvents.filter(ev => ev.type === 'cactus'),
+            movingEvents: sortedEvents.filter(ev => ev.type !== 'cactus')
           };
 
           updateLevelBadge();
@@ -970,8 +976,10 @@
       peakScore = 0;
       lastMilestone = 0;
       rhinosSpawned = 0;
-      levelEventIndex = 0;
+      levelGroundIndex = 0;
+      levelMovingIndex = 0;
       levelElapsed = 0;
+      levelGroundElapsed = 0;
       gameSpeed = getCurrentBaseSpeed();
       obstacles = [];
       particles = [];
@@ -1376,15 +1384,29 @@
         }
       }
 
-      // Если загружен JSON-уровень — выпускаем препятствия строго по таймлайну, иначе случайно
+      // Если загружен JSON-уровень — выпускаем препятствия по таймлайну:
+      // 1) подвижные (ptero, rhino) идут по реальному времени levelElapsed;
+      // 2) неподвижная растительность (cactus) идёт по «времени земли» levelGroundElapsed —
+      //    когда динозавр стоит (worldSpeed = 0), время для растительности останавливается и она не сваливается в кучу!
       if (loadedLevel) {
         levelElapsed += dt;
         while (
-          levelEventIndex < loadedLevel.events.length &&
-          (Number(loadedLevel.events[levelEventIndex].time) || 0) <= levelElapsed
+          levelMovingIndex < loadedLevel.movingEvents.length &&
+          (Number(loadedLevel.movingEvents[levelMovingIndex].time) || 0) <= levelElapsed
         ) {
-          spawnFromLevelEvent(loadedLevel.events[levelEventIndex]);
-          levelEventIndex++;
+          spawnFromLevelEvent(loadedLevel.movingEvents[levelMovingIndex]);
+          levelMovingIndex++;
+        }
+
+        if (worldSpeed > 0 && baseCurrentSpeed > 0) {
+          levelGroundElapsed += dt * (worldSpeed / baseCurrentSpeed);
+          while (
+            levelGroundIndex < loadedLevel.groundEvents.length &&
+            (Number(loadedLevel.groundEvents[levelGroundIndex].time) || 0) <= levelGroundElapsed
+          ) {
+            spawnFromLevelEvent(loadedLevel.groundEvents[levelGroundIndex]);
+            levelGroundIndex++;
+          }
         }
       } else if (gameSpeed > 20) {
         spawnTimer -= dt;
