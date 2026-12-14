@@ -370,7 +370,7 @@
     }
 
     .track-sidebar-label {
-      height: 124px;
+      height: 112px;
       padding: 0 12px;
       display: flex;
       flex-direction: column;
@@ -417,7 +417,7 @@
 
     .lane-row {
       position: relative;
-      height: 124px;
+      height: 112px;
       border-bottom: 1px solid var(--border);
       cursor: crosshair;
     }
@@ -477,14 +477,27 @@
       transition: box-shadow 0.1s, border-color 0.1s;
     }
 
+    .event-chip.decor {
+      border-style: dashed;
+      border-left-width: 3px;
+      border-left-style: solid;
+      border-left-color: #94a3b8;
+      background: var(--surface-soft);
+    }
+
     .event-chip:hover {
       border-color: #6b7280;
       border-left-color: var(--accent);
       z-index: 4;
     }
 
+    .event-chip.decor:hover {
+      border-left-color: #64748b;
+    }
+
     .event-chip.selected {
       border-color: var(--accent);
+      border-style: solid;
       background: var(--accent-soft);
       box-shadow: 0 0 0 2px rgba(39, 174, 96, 0.22);
       z-index: 5;
@@ -626,6 +639,27 @@
     .color-row input[type="text"] {
       flex: 1;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .checkbox-field {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface-soft);
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-field input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
 
     .sprite-picker {
@@ -808,6 +842,11 @@
           <div class="palette-group-title">Носороги</div>
           <div id="paletteRhino" class="palette-grid"></div>
         </div>
+
+        <div class="palette-group">
+          <div class="palette-group-title">Камни</div>
+          <div id="paletteRock" class="palette-grid"></div>
+        </div>
       </div>
     </aside>
 
@@ -833,6 +872,10 @@
             <strong>Растительность</strong>
             <span>кактусы и деревья</span>
           </div>
+          <div class="track-sidebar-label">
+            <strong>Камни</strong>
+            <span>декор / препятствия</span>
+          </div>
         </div>
 
         <div id="timelineScroll" class="timeline-scroll">
@@ -841,6 +884,7 @@
             <div id="lanePtero" class="lane-row" data-lane="ptero"></div>
             <div id="laneRhino" class="lane-row" data-lane="rhino"></div>
             <div id="laneCactus" class="lane-row" data-lane="cactus"></div>
+            <div id="laneRock" class="lane-row" data-lane="rock"></div>
             <div id="hoverGuide" class="hover-guide">
               <span id="hoverGuideBadge" class="hover-guide-badge">0.0s</span>
             </div>
@@ -862,6 +906,7 @@
           <div class="stats-row"><span>Растительность:</span><strong id="statCactus">0</strong></div>
           <div class="stats-row"><span>Птеродактили:</span><strong id="statPtero">0</strong></div>
           <div class="stats-row"><span>Носороги:</span><strong id="statRhino">0</strong></div>
+          <div class="stats-row"><span>Камни:</span><strong id="statRock">0</strong></div>
         </div>
 
         <details class="json-preview-wrap">
@@ -881,14 +926,16 @@
       byId: {},
       cactus: [],
       ptero: [],
-      rhino: []
+      rhino: [],
+      rock: []
     };
 
     // 2. Шаблоны палитры (строятся автоматически после загрузки sprites/sprites.json)
     let PALETTE_PRESETS = {
       cactus: [],
       ptero: [],
-      rhino: []
+      rhino: [],
+      rock: []
     };
 
     // Превью любого объекта по правилу SPRITES_FORMAT.md: animations[defaultAnimation].frames[0]
@@ -1101,10 +1148,34 @@
         }
       }
 
+      const rockPresets = spriteStore.rock.map((entry, index) => {
+        const color = entry.color || '#535353';
+        const pixelSize = Number(entry.pixelSize) > 0 ? Number(entry.pixelSize) : 2;
+        const collidable = typeof entry.collidable === 'boolean' ? entry.collidable : false;
+        return {
+          key: 'rock_' + entry.id,
+          label: entry.name || entry.id,
+          sub: collidable ? 'препятствие' : 'декор (фон)',
+          sprite: getPreviewFrame(entry),
+          color,
+          palette: entry.palette || null,
+          create: (time) => ([{
+            time,
+            type: 'rock',
+            spriteIndex: index,
+            spriteId: entry.id,
+            pixelSize,
+            color,
+            collidable
+          }])
+        };
+      });
+
       PALETTE_PRESETS = {
         cactus: cactusPresets,
         ptero: pteroPresets,
-        rhino: rhinoPresets
+        rhino: rhinoPresets,
+        rock: rockPresets
       };
     }
 
@@ -1131,6 +1202,7 @@
     const laneCactus = document.getElementById('laneCactus');
     const lanePtero = document.getElementById('lanePtero');
     const laneRhino = document.getElementById('laneRhino');
+    const laneRock = document.getElementById('laneRock');
     const hoverGuide = document.getElementById('hoverGuide');
     const hoverGuideBadge = document.getElementById('hoverGuideBadge');
     const inspectorContent = document.getElementById('inspectorContent');
@@ -1165,7 +1237,8 @@
       return [
         ...PALETTE_PRESETS.cactus,
         ...PALETTE_PRESETS.ptero,
-        ...PALETTE_PRESETS.rhino
+        ...PALETTE_PRESETS.rhino,
+        ...PALETTE_PRESETS.rock
       ];
     }
 
@@ -1218,10 +1291,22 @@
         const idx = Number(ev.spriteIndex) || 0;
         return spriteStore.cactus[idx] || spriteStore.cactus[0] || null;
       }
+      if (ev.type === 'rock') {
+        const idx = Number(ev.spriteIndex) || 0;
+        return spriteStore.rock[idx] || spriteStore.rock[0] || null;
+      }
       if (ev.type === 'ptero') {
         return spriteStore.ptero[0] || null;
       }
       return spriteStore.rhino[0] || null;
+    }
+
+    // Определяет, есть ли у события столкновение (приоритет: уровень -> sprites.json -> дефолт по типу)
+    function resolveEventCollidable(ev) {
+      if (typeof ev.collidable === 'boolean') return ev.collidable;
+      const entry = getEventSpriteEntry(ev);
+      if (entry && typeof entry.collidable === 'boolean') return entry.collidable;
+      return ev.type !== 'rock';
     }
 
     function getEventSprite(ev) {
@@ -1232,6 +1317,9 @@
       const entry = getEventSpriteEntry(ev);
       if (ev.type === 'cactus') {
         return (entry && entry.name) || ('Кактус ' + ((Number(ev.spriteIndex) || 0) + 1));
+      }
+      if (ev.type === 'rock') {
+        return (entry && entry.name) || ('Камень ' + ((Number(ev.spriteIndex) || 0) + 1));
       }
       if (ev.type === 'ptero') {
         if (ev.spriteId && entry && entry.id !== (spriteStore.ptero[0] && spriteStore.ptero[0].id)) {
@@ -1248,13 +1336,19 @@
     }
 
     function getEventMeta(ev) {
+      const isCollidable = resolveEventCollidable(ev);
+      if (ev.type === 'rock') {
+        const px = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : 2;
+        return px + 'px · ' + (isCollidable ? 'препятствие' : 'декор');
+      }
+      const decorSuffix = isCollidable ? '' : ' · декор';
       if (ev.type === 'cactus') {
-        return ev.spriteId ? ev.spriteId : ('спрайт #' + (Number(ev.spriteIndex) || 0));
+        return (ev.spriteId ? ev.spriteId : ('спрайт #' + (Number(ev.spriteIndex) || 0))) + decorSuffix;
       }
       if (ev.type === 'ptero') {
-        return 'h:' + ev.altitude + ' · ' + ev.flySpeed;
+        return 'h:' + ev.altitude + ' · ' + ev.flySpeed + decorSuffix;
       }
-      return ev.pixelSize + 'px · ' + ev.runSpeed + ' px/с';
+      return ev.pixelSize + 'px · ' + ev.runSpeed + ' px/с' + decorSuffix;
     }
 
     // 4. Отрисовка палитры спрайтов
@@ -1262,10 +1356,11 @@
       const containers = {
         cactus: document.getElementById('paletteCactus'),
         ptero: document.getElementById('palettePtero'),
-        rhino: document.getElementById('paletteRhino')
+        rhino: document.getElementById('paletteRhino'),
+        rock: document.getElementById('paletteRock')
       };
 
-      for (const group of ['cactus', 'ptero', 'rhino']) {
+      for (const group of ['cactus', 'ptero', 'rhino', 'rock']) {
         containers[group].innerHTML = '';
         for (const preset of PALETTE_PRESETS[group]) {
           const btn = document.createElement('button');
@@ -1325,37 +1420,44 @@
         }
       }
 
-      // Отрисовываем карточки событий по 3 горизонтальным дорожкам
+      // Отрисовываем карточки событий по 4 горизонтальным дорожкам
       laneCactus.innerHTML = '';
       lanePtero.innerHTML = '';
       laneRhino.innerHTML = '';
+      laneRock.innerHTML = '';
 
       const laneMap = {
         cactus: laneCactus,
         ptero: lanePtero,
-        rhino: laneRhino
+        rhino: laneRhino,
+        rock: laneRock
       };
 
       // Чтобы близкие события (например, стайка носорогов) не перекрывали друг друга,
-      // раскладываем их по 2 уровням высоты внутри дорожки (top: 12px / 64px)
+      // раскладываем их по 2 уровням высоты внутри дорожки (top: 10px / 58px)
       const lastRowRight = {
         cactus: [-Infinity, -Infinity],
         ptero: [-Infinity, -Infinity],
-        rhino: [-Infinity, -Infinity]
+        rhino: [-Infinity, -Infinity],
+        rock: [-Infinity, -Infinity]
       };
 
       const sorted = [...state.events].sort((a, b) => a.time - b.time);
 
       for (const ev of sorted) {
+        if (!laneMap[ev.type]) continue;
         const x = timeToX(ev.time);
         const rows = lastRowRight[ev.type];
         const rowIdx = x >= rows[0] ? 0 : (x >= rows[1] ? 1 : (rows[0] <= rows[1] ? 0 : 1));
         rows[rowIdx] = x + 150;
 
+        const isCollidable = resolveEventCollidable(ev);
         const chip = document.createElement('div');
-        chip.className = 'event-chip' + (ev.id === state.selectedEventId ? ' selected' : '');
+        chip.className = 'event-chip' +
+          (!isCollidable ? ' decor' : '') +
+          (ev.id === state.selectedEventId ? ' selected' : '');
         chip.style.left = x + 'px';
-        chip.style.top = (rowIdx === 0 ? 14 : 66) + 'px';
+        chip.style.top = (rowIdx === 0 ? 10 : 58) + 'px';
         chip.dataset.id = ev.id;
 
         const spriteEntry = getEventSpriteEntry(ev);
@@ -1440,7 +1542,7 @@
       if (!ev) {
         inspectorContent.innerHTML = `
           <div class="empty-state">
-            Выбери любой спрайт на таймлайне, чтобы настроить его время, высоту, скорость или цвет.<br><br>
+            Выбери любой спрайт на таймлайне, чтобы настроить его время, высоту, скорость, цвет или столкновение.<br><br>
             Клик по пустому месту на дорожке добавляет выбранный слева спрайт.
           </div>
         `;
@@ -1454,6 +1556,18 @@
           <div class="field">
             <label>Вид растительности</label>
             <div id="cactusPicker" class="sprite-picker"></div>
+          </div>
+        `;
+      } else if (ev.type === 'rock') {
+        const rockPx = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : 2;
+        specificHtml = `
+          <div class="field">
+            <label>Вид камня</label>
+            <div id="rockPicker" class="sprite-picker"></div>
+          </div>
+          <div class="field">
+            <label for="inspPixelSize">Размер пикселя</label>
+            <input id="inspPixelSize" type="number" min="1" max="5" step="0.5" value="${rockPx}">
           </div>
         `;
       } else if (ev.type === 'ptero') {
@@ -1492,6 +1606,8 @@
         `;
       }
 
+      const isCollidable = resolveEventCollidable(ev);
+
       inspectorContent.innerHTML = `
         <div class="inspector-section">
           <div class="field">
@@ -1500,6 +1616,14 @@
           </div>
 
           ${specificHtml}
+
+          <div class="field">
+            <label>Столкновение</label>
+            <label class="checkbox-field" for="inspCollidable">
+              <input id="inspCollidable" type="checkbox" ${isCollidable ? 'checked' : ''}>
+              <span>${isCollidable ? 'Твёрдое препятствие' : 'Декор (без столкновения)'}</span>
+            </label>
+          </div>
 
           <div class="field">
             <label>Цвет спрайта</label>
@@ -1522,6 +1646,12 @@
           ev.time = clampTime(val);
           renderTimeline();
         }
+      });
+
+      document.getElementById('inspCollidable').addEventListener('change', (e) => {
+        ev.collidable = e.target.checked;
+        renderTimeline();
+        renderInspector();
       });
 
       const colorPicker = document.getElementById('inspColorPicker');
@@ -1558,6 +1688,33 @@
             renderInspector();
           });
           picker.appendChild(btn);
+        });
+      } else if (ev.type === 'rock') {
+        const picker = document.getElementById('rockPicker');
+        spriteStore.rock.forEach((entry, idx) => {
+          const isSelected = ev.spriteId ? ev.spriteId === entry.id : ev.spriteIndex === idx;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sprite-pick-btn' + (isSelected ? ' active' : '');
+          btn.title = entry.name || entry.id;
+          btn.appendChild(createSpriteCanvas(getPreviewFrame(entry), ev.color, 34, 22, entry.palette));
+          const span = document.createElement('span');
+          span.textContent = '#' + idx;
+          btn.appendChild(span);
+          btn.addEventListener('click', () => {
+            ev.spriteIndex = idx;
+            ev.spriteId = entry.id;
+            renderTimeline();
+            renderInspector();
+          });
+          picker.appendChild(btn);
+        });
+        document.getElementById('inspPixelSize').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          if (!Number.isNaN(val) && val >= 1) {
+            ev.pixelSize = val;
+            renderTimeline();
+          }
         });
       } else if (ev.type === 'ptero') {
         document.getElementById('inspAltitude').addEventListener('change', (e) => {
@@ -1640,11 +1797,12 @@
       document.getElementById('statCactus').textContent = state.events.filter(e => e.type === 'cactus').length;
       document.getElementById('statPtero').textContent = state.events.filter(e => e.type === 'ptero').length;
       document.getElementById('statRhino').textContent = state.events.filter(e => e.type === 'rhino').length;
+      document.getElementById('statRock').textContent = state.events.filter(e => e.type === 'rock').length;
       updateJsonPreview();
     }
 
     // 8. Клик по горизонтальному таймлайну и прокрутка колёсиком мыши
-    [lanePtero, laneRhino, laneCactus].forEach(lane => {
+    [lanePtero, laneRhino, laneCactus, laneRock].forEach(lane => {
       lane.addEventListener('mousemove', (e) => {
         const rect = timelineCanvas.getBoundingClientRect();
         const x = e.clientX - rect.left;
@@ -1781,16 +1939,18 @@
         duration: 60,
         baseSpeed: 300,
         events: [
-          { time: 2.0, type: 'cactus', spriteIndex: 0, color: '#15803d' },
-          { time: 4.5, type: 'cactus', spriteIndex: 3, color: '#15803d' },
+          { time: 2.0, type: 'cactus', spriteIndex: 0, spriteId: 'cactus_1', color: '#15803d' },
+          { time: 3.2, type: 'rock', spriteIndex: 0, spriteId: 'rock_1', pixelSize: 2, color: '#535353', collidable: false },
+          { time: 4.5, type: 'cactus', spriteIndex: 3, spriteId: 'cactus_tree', color: '#15803d' },
           { time: 7.5, type: 'ptero', altitude: 4, flySpeed: 150, color: '#475569' },
           { time: 11.0, type: 'ptero', altitude: 22, flySpeed: 150, color: '#27ae60' },
-          { time: 14.5, type: 'cactus', spriteIndex: 2, color: '#15803d' },
+          { time: 14.5, type: 'cactus', spriteIndex: 2, spriteId: 'cactus_double', color: '#15803d' },
+          { time: 16.0, type: 'rock', spriteIndex: 2, spriteId: 'rock_3', pixelSize: 2, color: '#535353', collidable: false },
           { time: 18.0, type: 'rhino', pixelSize: 3, runSpeed: 85, animFps: 8, color: '#9ca3af' },
           { time: 18.2, type: 'rhino', pixelSize: 2.5, runSpeed: 170, animFps: 10, color: '#6b7280' },
           { time: 18.4, type: 'rhino', pixelSize: 2.5, runSpeed: 40, animFps: 6, color: '#4b5563' },
           { time: 23.0, type: 'ptero', altitude: 48, flySpeed: 150, color: '#475569' },
-          { time: 27.0, type: 'cactus', spriteIndex: 1, color: '#15803d' }
+          { time: 27.0, type: 'cactus', spriteIndex: 1, spriteId: 'cactus_tall', color: '#15803d' }
         ]
       });
       showToast('Загружен пример уровня');
@@ -1835,6 +1995,7 @@
       const cactus = data.sprites.filter(s => s && s.category === 'cactus' && getPreviewFrame(s));
       const ptero = data.sprites.filter(s => s && s.category === 'ptero' && getPreviewFrame(s));
       const rhino = data.sprites.filter(s => s && s.category === 'rhino' && getPreviewFrame(s));
+      const rock = data.sprites.filter(s => s && s.category === 'rock' && getPreviewFrame(s));
 
       if (cactus.length === 0 || ptero.length === 0 || rhino.length === 0) {
         throw new Error('В sprites.json не хватает обязательных категорий (cactus, ptero, rhino)');
@@ -1845,6 +2006,7 @@
       spriteStore.cactus = cactus;
       spriteStore.ptero = ptero;
       spriteStore.rhino = rhino;
+      spriteStore.rock = rock;
 
       buildPalettePresets();
       const allPresets = getAllPresets();
@@ -1874,7 +2036,7 @@
         try {
           const parsed = JSON.parse(reader.result);
           applySprites(parsed);
-          const count = spriteStore.cactus.length + spriteStore.ptero.length + spriteStore.rhino.length;
+          const count = spriteStore.cactus.length + spriteStore.ptero.length + spriteStore.rhino.length + spriteStore.rock.length;
           showToast('Загружены спрайты (v2): ' + count + ' шт.');
         } catch (err) {
           showSpritesBanner('Ошибка чтения sprites.json: ' + err.message, true, true);
