@@ -643,14 +643,20 @@
       return String(Math.floor(value)).padStart(5, '0');
     }
 
-    // Проверка столкновения (AABB) с небольшим отступом, чтобы пустые углы спрайтов не засчитывались
+    // Проверка столкновения (AABB) с адаптивным отступом, чтобы работали даже низкие спрайты (например, трава или мелкие камни)
     function isColliding(a, b) {
-      const padding = 4;
+      const padAX = Math.min(4, a.width * 0.2);
+      const padBX = Math.min(4, b.width * 0.2);
+      const padATop = Math.min(4, a.height * 0.2);
+      const padABottom = a.isOnGround ? 0 : Math.min(4, a.height * 0.2); // Ноги на земле не «приподнимаем» отступом
+      const padBTop = Math.min(4, b.height * 0.25);
+      const padBBottom = Math.min(4, b.height * 0.25);
+
       return (
-        a.x + padding < b.x + b.width - padding &&
-        a.x + a.width - padding > b.x + padding &&
-        a.y + padding < b.y + b.height - padding &&
-        a.y + a.height - padding > b.y + padding
+        a.x + padAX < b.x + b.width - padBX &&
+        a.x + a.width - padAX > b.x + padBX &&
+        a.y + padATop < b.y + b.height - padBBottom &&
+        a.y + a.height - padABottom > b.y + padBTop
       );
     }
 
