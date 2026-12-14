@@ -172,7 +172,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 30</h1>
+  <h1>Google Dino — Шаг 31</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -239,6 +239,7 @@
     let PTERO_SPRITES = [];
     let CLOUD_SPRITE = [];
     let ROCK_SPRITES = [];
+    let SPRITES_BY_ID = {};   // Словарь всех спрайтов v2 по уникальному id
     let spritesLoaded = false;
 
     // 3 носорога выходят стайкой: быстрый маленький обгоняет большого, а медленный маленький отстаёт позади
@@ -697,8 +698,10 @@
     // Создаёт препятствие по описанию события из загруженного JSON-уровня
     function spawnFromLevelEvent(ev) {
       if (ev.type === 'cactus') {
+        const byId = ev.spriteId && SPRITES_BY_ID[ev.spriteId];
+        const byIdAnim = byId && byId.animations[byId.defaultAnimation || 'idle'];
         const index = Number(ev.spriteIndex) || 0;
-        const sprite = CACTUS_SPRITES[index] || CACTUS_SPRITES[0];
+        const sprite = (byIdAnim && byIdAnim.frames[0]) || CACTUS_SPRITES[index] || CACTUS_SPRITES[0];
         const width = sprite[0].length * PIXEL_SIZE;
         const height = sprite.length * PIXEL_SIZE;
 
@@ -710,7 +713,7 @@
           height: height,
           sprite: sprite,
           speedMultiplier: 1,
-          color: ev.color || '#15803d'
+          color: ev.color || (byId && byId.color) || '#15803d'
         });
       } else if (ev.type === 'ptero') {
         const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
@@ -1077,8 +1080,9 @@
         dino.animTimer += dt;
         if (dino.animTimer >= animInterval) {
           dino.animTimer = 0;
-          dino.animFrame = dino.animFrame === 0 ? 1 : 0;
-          playStepSound(dino.animFrame);
+          const activeFrames = dino.isDashing ? DINO_SPRITES.dash : DINO_SPRITES.run;
+          dino.animFrame = (dino.animFrame + 1) % activeFrames.length;
+          playStepSound(dino.animFrame % 2);
           spawnDust(dino.x + 12, GROUND_Y - 2, 1);
         }
       }
@@ -1131,7 +1135,7 @@
           obstacle.animTimer += dt;
           if (obstacle.animTimer >= frameInterval) {
             obstacle.animTimer -= frameInterval;
-            obstacle.animFrame = obstacle.animFrame === 0 ? 1 : 0;
+            obstacle.animFrame = (obstacle.animFrame + 1) % obstacle.frames.length;
           }
         }
 
@@ -1310,11 +1314,11 @@
       } else if (dino.isOnGround && dino.isDashing) {
         sprite = (dino.isBraking || gameSpeed <= 10)
           ? DINO_SPRITES.dash_idle
-          : (dino.animFrame === 0 ? DINO_SPRITES.dash1 : DINO_SPRITES.dash2);
+          : DINO_SPRITES.dash[dino.animFrame % DINO_SPRITES.dash.length];
       } else if (dino.isOnGround) {
         sprite = (dino.isBraking || gameSpeed <= 10)
           ? DINO_SPRITES.idle
-          : (dino.animFrame === 0 ? DINO_SPRITES.run1 : DINO_SPRITES.run2);
+          : DINO_SPRITES.run[dino.animFrame % DINO_SPRITES.run.length];
       }
 
       drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, dino.color);
@@ -1502,23 +1506,61 @@
       }
     }
 
-    // Применяет загруженные спрайты, рассчитывает размеры динозавра, создаёт тучи и камни
+    // Возвращает массив кадров нужной анимации из объекта спрайта v2
+    function getAnimFrames(spriteEntry, animName) {
+      const anim = spriteEntry && spriteEntry.animations && (
+        spriteEntry.animations[animName] || spriteEntry.animations[spriteEntry.defaultAnimation]
+      );
+      return (anim && Array.isArray(anim.frames) && anim.frames.length > 0) ? anim.frames : null;
+    }
+
+    // Применяет загруженные спрайты формата v2 (SPRITES_FORMAT.md), рассчитывает размеры динозавра, создаёт тучи и камни
     function applySprites(data) {
-      if (!data || !data.dino || !data.cactus || !data.rhino || !data.ptero || !data.cloud || !data.rocks) {
-        throw new Error('В sprites.json не хватает обязательных разделов');
+      if (!data || data.version !== 2 || !Array.isArray(data.sprites)) {
+        throw new Error('Ожидается sprites.json формата v2 (SPRITES_FORMAT.md)');
       }
 
-      DINO_SPRITES = data.dino;
-      CACTUS_SPRITES = data.cactus;
-      RHINO_SPRITES = data.rhino;
-      PTERO_SPRITES = data.ptero;
-      CLOUD_SPRITE = data.cloud;
-      ROCK_SPRITES = data.rocks;
+      SPRITES_BY_ID = {};
+      for (const entry of data.sprites) {
+        if (entry && entry.id) {
+          SPRITES_BY_ID[entry.id] = entry;
+        }
+      }
+
+      const dinoEntry = data.sprites.find(s => s.category === 'dino');
+      const cactusEntries = data.sprites.filter(s => s.category === 'cactus');
+      const rhinoEntry = data.sprites.find(s => s.category === 'rhino');
+      const pteroEntry = data.sprites.find(s => s.category === 'ptero');
+      const cloudEntry = data.sprites.find(s => s.category === 'cloud');
+      const rockEntries = data.sprites.filter(s => s.category === 'rock');
+
+      if (!dinoEntry || cactusEntries.length === 0 || !rhinoEntry || !pteroEntry || !cloudEntry || rockEntries.length === 0) {
+        throw new Error('В sprites.json не хватает обязательных категорий спрайтов');
+      }
+
+      const dinoIdleFrames = getAnimFrames(dinoEntry, 'idle');
+      const dinoRunFrames = getAnimFrames(dinoEntry, 'run');
+      const dinoDashFrames = getAnimFrames(dinoEntry, 'dash');
+      const dinoDashIdleFrames = getAnimFrames(dinoEntry, 'dash_idle');
+      const dinoDeadFrames = getAnimFrames(dinoEntry, 'dead');
+
+      DINO_SPRITES = {
+        idle: dinoIdleFrames[0],
+        run: dinoRunFrames,
+        dash: dinoDashFrames,
+        dash_idle: dinoDashIdleFrames[0],
+        dead: dinoDeadFrames[0]
+      };
+      CACTUS_SPRITES = cactusEntries.map(entry => getAnimFrames(entry, entry.defaultAnimation)[0]);
+      RHINO_SPRITES = getAnimFrames(rhinoEntry, 'run');
+      PTERO_SPRITES = getAnimFrames(pteroEntry, 'fly');
+      CLOUD_SPRITE = getAnimFrames(cloudEntry, 'idle')[0];
+      ROCK_SPRITES = rockEntries.map(entry => getAnimFrames(entry, entry.defaultAnimation)[0]);
 
       dino.standWidth = DINO_SPRITES.idle[0].length * PIXEL_SIZE;
       dino.standHeight = DINO_SPRITES.idle.length * PIXEL_SIZE;
-      dino.dashWidth = DINO_SPRITES.dash1[0].length * PIXEL_SIZE;
-      dino.dashHeight = DINO_SPRITES.dash1.length * PIXEL_SIZE;
+      dino.dashWidth = DINO_SPRITES.dash[0][0].length * PIXEL_SIZE;
+      dino.dashHeight = DINO_SPRITES.dash[0].length * PIXEL_SIZE;
       dino.width = dino.standWidth;
       dino.height = dino.standHeight;
       dino.y = GROUND_Y - dino.height;
