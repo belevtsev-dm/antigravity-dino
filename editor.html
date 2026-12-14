@@ -213,6 +213,38 @@
       margin-bottom: 12px;
     }
 
+    .btn-sm {
+      height: 24px;
+      padding: 0 8px;
+      font-size: 11px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .sprites-banner {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text);
+      background: var(--surface-soft);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sprites-banner.error {
+      background: var(--danger-soft);
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+
+    .sprites-banner[hidden] {
+      display: none;
+    }
+
     .palette-group {
       margin-bottom: 14px;
     }
@@ -748,8 +780,15 @@
     <aside class="panel panel-left">
       <div class="panel-header">
         <span>Спрайты</span>
+        <button id="loadSpritesBtn" class="btn btn-sm" type="button" title="Выбрать файл sprites.json вручную">sprites.json</button>
+        <input id="spritesFileInput" type="file" accept=".json,application/json" hidden>
       </div>
       <div class="panel-body">
+        <div id="spritesBanner" class="sprites-banner">
+          <div id="spritesBannerText">Загрузка спрайтов из sprites/sprites.json...</div>
+          <button id="spritesBannerBtn" class="btn btn-primary" type="button" hidden>Выбрать sprites.json</button>
+        </div>
+
         <p class="palette-hint">
           Выбери спрайт ниже и кликни по горизонтальному таймлайну, чтобы поставить его на нужную секунду. Карточки
           можно перетаскивать влево и вправо.
@@ -836,202 +875,238 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    // 1. Точные игровые спрайты из index.html для превью на таймлайне и в палитре
-    const CACTUS_SPRITES = [
-      [
-        "...##.......",
-        "...##.#.....",
-        ".#.##.#.....",
-        ".#.####.##..",
-        ".####...##.#",
-        "...##...####",
-        "...##...##..",
-        "...##...##.."
-      ],
-      [
-        "...##...",
-        "...##.#.",
-        ".#.##.#.",
-        ".#.####.",
-        ".####...",
-        "...##...",
-        "...##...",
-        "...##...",
-        "...##..."
-      ],
-      [
-        "..........##...",
-        "..........##...",
-        "..........##.#.",
-        "..##....#.##.#.",
-        "..##.#..#.####.",
-        "#.####..####...",
-        "####......##...",
-        "..##......##...",
-        "..##......##..."
-      ],
-      [
-        ".....#.....",
-        ".....#.#...",
-        ".....##....",
-        "..#..#.....",
-        "...#.#.....",
-        "....##..#..",
-        ".....#.#...",
-        ".....##....",
-        ".....#....."
-      ]
-    ];
-
-    const CACTUS_NAMES = ['Кактус 1', 'Высокий', 'Двойной', 'Дерево'];
-
-    const PTERO_SPRITE = [
-      '........##..',
-      '.......###..',
-      '....#.####..',
-      '..###.##....',
-      '#####.####..',
-      '...#########',
-      '.....#####..',
-      '............'
-    ];
-
-    const RHINO_SPRITE = [
-      "...................",
-      "....#.#............",
-      "....###..######....",
-      "#..#############...",
-      "#################..",
-      "#####.############.",
-      ".#################.",
-      ".#################.",
-      "..####.###########.",
-      ".......###########.",
-      ".......##.......##."
-    ];
-
-    // 2. Шаблоны палитры (что можно быстро поставить на таймлайн)
-    const PALETTE_PRESETS = {
-      cactus: CACTUS_SPRITES.map((_, index) => ({
-        key: 'cactus_' + index,
-        label: CACTUS_NAMES[index] || ('Кактус ' + (index + 1)),
-        sub: 'на земле',
-        sprite: CACTUS_SPRITES[index],
-        color: '#15803d',
-        create: (time) => ([{
-          time,
-          type: 'cactus',
-          spriteIndex: index,
-          color: '#15803d'
-        }])
-      })),
-      ptero: [
-        {
-          key: 'ptero_low',
-          label: 'Птеро низкий',
-          sub: 'высота 4 (+20)',
-          sprite: PTERO_SPRITE,
-          color: '#475569',
-          create: (time) => ([{
-            time,
-            type: 'ptero',
-            altitude: 4,
-            flySpeed: 150,
-            color: '#475569'
-          }])
-        },
-        {
-          key: 'ptero_mid',
-          label: 'Птеро зелёный',
-          sub: 'высота 22',
-          sprite: PTERO_SPRITE,
-          color: '#27ae60',
-          create: (time) => ([{
-            time,
-            type: 'ptero',
-            altitude: 22,
-            flySpeed: 150,
-            color: '#27ae60'
-          }])
-        },
-        {
-          key: 'ptero_high',
-          label: 'Птеро высокий',
-          sub: 'высота 48 (+20)',
-          sprite: PTERO_SPRITE,
-          color: '#475569',
-          wide: true,
-          create: (time) => ([{
-            time,
-            type: 'ptero',
-            altitude: 48,
-            flySpeed: 150,
-            color: '#475569'
-          }])
-        }
-      ],
-      rhino: [
-        {
-          key: 'rhino_big',
-          label: 'Большой',
-          sub: '3px · 85 px/с',
-          sprite: RHINO_SPRITE,
-          color: '#9ca3af',
-          create: (time) => ([{
-            time,
-            type: 'rhino',
-            pixelSize: 3,
-            runSpeed: 85,
-            animFps: 8,
-            color: '#9ca3af'
-          }])
-        },
-        {
-          key: 'rhino_fast',
-          label: 'Быстрый мал.',
-          sub: '2.5px · 170 px/с',
-          sprite: RHINO_SPRITE,
-          color: '#6b7280',
-          create: (time) => ([{
-            time,
-            type: 'rhino',
-            pixelSize: 2.5,
-            runSpeed: 170,
-            animFps: 10,
-            color: '#6b7280'
-          }])
-        },
-        {
-          key: 'rhino_slow',
-          label: 'Медленный мал.',
-          sub: '2.5px · 40 px/с',
-          sprite: RHINO_SPRITE,
-          color: '#4b5563',
-          wide: true,
-          create: (time) => ([{
-            time,
-            type: 'rhino',
-            pixelSize: 2.5,
-            runSpeed: 40,
-            animFps: 6,
-            color: '#4b5563'
-          }])
-        },
-        {
-          key: 'rhino_herd',
-          label: 'Стайка носорогов (×3)',
-          sub: 'большой + быстрый + медленный',
-          sprite: RHINO_SPRITE,
-          color: '#6b7280',
-          wide: true,
-          create: (time) => ([
-            { time, type: 'rhino', pixelSize: 3, runSpeed: 85, animFps: 8, color: '#9ca3af' },
-            { time: clampTime(time + 0.2), type: 'rhino', pixelSize: 2.5, runSpeed: 170, animFps: 10, color: '#6b7280' },
-            { time: clampTime(time + 0.4), type: 'rhino', pixelSize: 2.5, runSpeed: 40, animFps: 6, color: '#4b5563' }
-          ])
-        }
-      ]
+    // 1. Хранилище спрайтов, загружаемых из ./sprites/sprites.json (v2, SPRITES_FORMAT.md)
+    const spriteStore = {
+      loaded: false,
+      byId: {},
+      cactus: [],
+      ptero: [],
+      rhino: []
     };
+
+    // 2. Шаблоны палитры (строятся автоматически после загрузки sprites/sprites.json)
+    let PALETTE_PRESETS = {
+      cactus: [],
+      ptero: [],
+      rhino: []
+    };
+
+    // Превью любого объекта по правилу SPRITES_FORMAT.md: animations[defaultAnimation].frames[0]
+    function getPreviewFrame(spriteEntry) {
+      if (!spriteEntry || !spriteEntry.animations) return null;
+      const anim = spriteEntry.animations[spriteEntry.defaultAnimation] || Object.values(spriteEntry.animations)[0];
+      return (anim && Array.isArray(anim.frames) && anim.frames.length > 0) ? anim.frames[0] : null;
+    }
+
+    function getSpriteFps(spriteEntry, fallback) {
+      if (!spriteEntry || !spriteEntry.animations) return fallback;
+      const anim = spriteEntry.animations[spriteEntry.defaultAnimation] || Object.values(spriteEntry.animations)[0];
+      return (anim && Number(anim.fps) > 0) ? Number(anim.fps) : fallback;
+    }
+
+    function buildPalettePresets() {
+      const cactusPresets = spriteStore.cactus.map((entry, index) => {
+        const color = entry.color || '#15803d';
+        return {
+          key: 'cactus_' + entry.id,
+          label: entry.name || entry.id,
+          sub: 'на земле',
+          sprite: getPreviewFrame(entry),
+          color,
+          palette: entry.palette || null,
+          create: (time) => ([{
+            time,
+            type: 'cactus',
+            spriteIndex: index,
+            spriteId: entry.id,
+            color
+          }])
+        };
+      });
+
+      const pteroPresets = [];
+      const primaryPtero = spriteStore.ptero[0];
+      if (primaryPtero) {
+        const pteroFrame = getPreviewFrame(primaryPtero);
+        const defaultColor = primaryPtero.color || '#475569';
+        const pteroPalette = primaryPtero.palette || null;
+        pteroPresets.push(
+          {
+            key: 'ptero_low',
+            label: 'Птеро низкий',
+            sub: 'высота 4 (+20)',
+            sprite: pteroFrame,
+            color: defaultColor,
+            palette: pteroPalette,
+            create: (time) => ([{
+              time,
+              type: 'ptero',
+              altitude: 4,
+              flySpeed: 150,
+              color: defaultColor
+            }])
+          },
+          {
+            key: 'ptero_mid',
+            label: 'Птеро зелёный',
+            sub: 'высота 22',
+            sprite: pteroFrame,
+            color: '#27ae60',
+            palette: pteroPalette,
+            create: (time) => ([{
+              time,
+              type: 'ptero',
+              altitude: 22,
+              flySpeed: 150,
+              color: '#27ae60'
+            }])
+          },
+          {
+            key: 'ptero_high',
+            label: 'Птеро высокий',
+            sub: 'высота 48 (+20)',
+            sprite: pteroFrame,
+            color: defaultColor,
+            palette: pteroPalette,
+            wide: true,
+            create: (time) => ([{
+              time,
+              type: 'ptero',
+              altitude: 48,
+              flySpeed: 150,
+              color: defaultColor
+            }])
+          }
+        );
+
+        // Дополнительные птеродактили из sprites.json, если пользователь добавил новые
+        for (const extra of spriteStore.ptero.slice(1)) {
+          const color = extra.color || '#475569';
+          pteroPresets.push({
+            key: 'ptero_' + extra.id,
+            label: extra.name || extra.id,
+            sub: 'высота 22',
+            sprite: getPreviewFrame(extra),
+            color,
+            palette: extra.palette || null,
+            create: (time) => ([{
+              time,
+              type: 'ptero',
+              spriteId: extra.id,
+              altitude: 22,
+              flySpeed: 150,
+              color
+            }])
+          });
+        }
+      }
+
+      const rhinoPresets = [];
+      const primaryRhino = spriteStore.rhino[0];
+      if (primaryRhino) {
+        const rhinoFrame = getPreviewFrame(primaryRhino);
+        const bigColor = primaryRhino.color || '#9ca3af';
+        const bigPixelSize = Number(primaryRhino.pixelSize) > 0 ? Number(primaryRhino.pixelSize) : 3;
+        const bigFps = getSpriteFps(primaryRhino, 8);
+        const rhinoPalette = primaryRhino.palette || null;
+
+        rhinoPresets.push(
+          {
+            key: 'rhino_big',
+            label: 'Большой',
+            sub: bigPixelSize + 'px · 85 px/с',
+            sprite: rhinoFrame,
+            color: bigColor,
+            palette: rhinoPalette,
+            create: (time) => ([{
+              time,
+              type: 'rhino',
+              pixelSize: bigPixelSize,
+              runSpeed: 85,
+              animFps: bigFps,
+              color: bigColor
+            }])
+          },
+          {
+            key: 'rhino_fast',
+            label: 'Быстрый мал.',
+            sub: '2.5px · 170 px/с',
+            sprite: rhinoFrame,
+            color: '#6b7280',
+            palette: rhinoPalette,
+            create: (time) => ([{
+              time,
+              type: 'rhino',
+              pixelSize: 2.5,
+              runSpeed: 170,
+              animFps: 10,
+              color: '#6b7280'
+            }])
+          },
+          {
+            key: 'rhino_slow',
+            label: 'Медленный мал.',
+            sub: '2.5px · 40 px/с',
+            sprite: rhinoFrame,
+            color: '#4b5563',
+            palette: rhinoPalette,
+            wide: true,
+            create: (time) => ([{
+              time,
+              type: 'rhino',
+              pixelSize: 2.5,
+              runSpeed: 40,
+              animFps: 6,
+              color: '#4b5563'
+            }])
+          },
+          {
+            key: 'rhino_herd',
+            label: 'Стайка носорогов (×3)',
+            sub: 'большой + быстрый + медленный',
+            sprite: rhinoFrame,
+            color: '#6b7280',
+            palette: rhinoPalette,
+            wide: true,
+            create: (time) => ([
+              { time, type: 'rhino', pixelSize: bigPixelSize, runSpeed: 85, animFps: bigFps, color: bigColor },
+              { time: clampTime(time + 0.2), type: 'rhino', pixelSize: 2.5, runSpeed: 170, animFps: 10, color: '#6b7280' },
+              { time: clampTime(time + 0.4), type: 'rhino', pixelSize: 2.5, runSpeed: 40, animFps: 6, color: '#4b5563' }
+            ])
+          }
+        );
+
+        // Дополнительные носороги из sprites.json, если пользователь добавил новые
+        for (const extra of spriteStore.rhino.slice(1)) {
+          const color = extra.color || '#9ca3af';
+          const pxSize = Number(extra.pixelSize) > 0 ? Number(extra.pixelSize) : 3;
+          const fps = getSpriteFps(extra, 8);
+          rhinoPresets.push({
+            key: 'rhino_' + extra.id,
+            label: extra.name || extra.id,
+            sub: pxSize + 'px · 85 px/с',
+            sprite: getPreviewFrame(extra),
+            color,
+            palette: extra.palette || null,
+            create: (time) => ([{
+              time,
+              type: 'rhino',
+              spriteId: extra.id,
+              pixelSize: pxSize,
+              runSpeed: 85,
+              animFps: fps,
+              color
+            }])
+          });
+        }
+      }
+
+      PALETTE_PRESETS = {
+        cactus: cactusPresets,
+        ptero: pteroPresets,
+        rhino: rhinoPresets
+      };
+    }
 
     // 3. Состояние редактора
     const state = {
@@ -1039,7 +1114,7 @@
       duration: 60,
       baseSpeed: 300,
       pxPerSec: 90,
-      selectedPresetKey: 'cactus_0',
+      selectedPresetKey: null,
       selectedEventId: null,
       nextId: 1,
       events: []
@@ -1061,6 +1136,11 @@
     const inspectorContent = document.getElementById('inspectorContent');
     const jsonPreview = document.getElementById('jsonPreview');
     const toastEl = document.getElementById('toast');
+    const loadSpritesBtn = document.getElementById('loadSpritesBtn');
+    const spritesFileInput = document.getElementById('spritesFileInput');
+    const spritesBanner = document.getElementById('spritesBanner');
+    const spritesBannerText = document.getElementById('spritesBannerText');
+    const spritesBannerBtn = document.getElementById('spritesBannerBtn');
 
     const LEFT_PAD = 28;
     const RIGHT_PAD = 180;
@@ -1090,7 +1170,8 @@
     }
 
     function getActivePreset() {
-      return getAllPresets().find(p => p.key === state.selectedPresetKey) || PALETTE_PRESETS.cactus[0];
+      const all = getAllPresets();
+      return all.find(p => p.key === state.selectedPresetKey) || all[0] || null;
     }
 
     function showToast(message) {
@@ -1100,20 +1181,28 @@
       showToast.timer = setTimeout(() => toastEl.classList.remove('show'), 2200);
     }
 
-    // Рисует мини-канвас с пиксельным спрайтом
-    function createSpriteCanvas(sprite, color, maxW = 44, maxH = 26) {
+    // Рисует мини-канвас с пиксельным спрайтом (поддерживает и опциональную palette из v2)
+    function createSpriteCanvas(sprite, color, maxW = 44, maxH = 26, palette = null) {
+      const c = document.createElement('canvas');
+      c.className = 'sprite-preview';
+      if (!sprite || !sprite.length || !sprite[0]) {
+        c.width = 20;
+        c.height = 16;
+        return c;
+      }
       const cols = sprite[0].length;
       const rows = sprite.length;
       const pixel = Math.max(1, Math.floor(Math.min(maxW / cols, maxH / rows)));
-      const c = document.createElement('canvas');
       c.width = cols * pixel;
       c.height = rows * pixel;
-      c.className = 'sprite-preview';
       const cctx = c.getContext('2d');
-      cctx.fillStyle = color;
       for (let r = 0; r < rows; r++) {
         for (let col = 0; col < cols; col++) {
-          if (sprite[r][col] === '#') {
+          const ch = sprite[r][col];
+          if (ch === '.' || ch === ' ') continue;
+          const fill = (palette && palette[ch]) ? palette[ch] : (ch === '#' ? color : null);
+          if (fill) {
+            cctx.fillStyle = fill;
             cctx.fillRect(col * pixel, r * pixel, pixel, pixel);
           }
         }
@@ -1121,31 +1210,46 @@
       return c;
     }
 
-    function getEventSprite(ev) {
+    function getEventSpriteEntry(ev) {
+      if (ev.spriteId && spriteStore.byId[ev.spriteId]) {
+        return spriteStore.byId[ev.spriteId];
+      }
       if (ev.type === 'cactus') {
-        return CACTUS_SPRITES[ev.spriteIndex] || CACTUS_SPRITES[0];
+        const idx = Number(ev.spriteIndex) || 0;
+        return spriteStore.cactus[idx] || spriteStore.cactus[0] || null;
       }
       if (ev.type === 'ptero') {
-        return PTERO_SPRITE;
+        return spriteStore.ptero[0] || null;
       }
-      return RHINO_SPRITE;
+      return spriteStore.rhino[0] || null;
+    }
+
+    function getEventSprite(ev) {
+      return getPreviewFrame(getEventSpriteEntry(ev));
     }
 
     function getEventTitle(ev) {
+      const entry = getEventSpriteEntry(ev);
       if (ev.type === 'cactus') {
-        return CACTUS_NAMES[ev.spriteIndex] || ('Кактус ' + (ev.spriteIndex + 1));
+        return (entry && entry.name) || ('Кактус ' + ((Number(ev.spriteIndex) || 0) + 1));
       }
       if (ev.type === 'ptero') {
+        if (ev.spriteId && entry && entry.id !== (spriteStore.ptero[0] && spriteStore.ptero[0].id)) {
+          return entry.name || entry.id;
+        }
         if (ev.altitude === 22) return 'Птеро зелёный';
         if (ev.altitude <= 10) return 'Птеро низкий';
         return 'Птеро высокий';
+      }
+      if (ev.spriteId && entry && entry.id !== (spriteStore.rhino[0] && spriteStore.rhino[0].id)) {
+        return entry.name || entry.id;
       }
       return ev.pixelSize >= 3 ? 'Носорог большой' : 'Носорог мал.';
     }
 
     function getEventMeta(ev) {
       if (ev.type === 'cactus') {
-        return 'спрайт #' + ev.spriteIndex;
+        return ev.spriteId ? ev.spriteId : ('спрайт #' + (Number(ev.spriteIndex) || 0));
       }
       if (ev.type === 'ptero') {
         return 'h:' + ev.altitude + ' · ' + ev.flySpeed;
@@ -1170,7 +1274,7 @@
             (preset.wide ? ' palette-item-wide' : '') +
             (preset.key === state.selectedPresetKey ? ' active' : '');
 
-          btn.appendChild(createSpriteCanvas(preset.sprite, preset.color, 44, 24));
+          btn.appendChild(createSpriteCanvas(preset.sprite, preset.color, 44, 24, preset.palette));
 
           const textWrap = document.createElement('div');
           const lbl = document.createElement('div');
@@ -1254,7 +1358,8 @@
         chip.style.top = (rowIdx === 0 ? 14 : 66) + 'px';
         chip.dataset.id = ev.id;
 
-        const preview = createSpriteCanvas(getEventSprite(ev), ev.color, 34, 22);
+        const spriteEntry = getEventSpriteEntry(ev);
+        const preview = createSpriteCanvas(getPreviewFrame(spriteEntry), ev.color, 34, 22, spriteEntry && spriteEntry.palette);
 
         const info = document.createElement('div');
         info.className = 'event-chip-info';
@@ -1436,16 +1541,19 @@
 
       if (ev.type === 'cactus') {
         const picker = document.getElementById('cactusPicker');
-        CACTUS_SPRITES.forEach((sprite, idx) => {
+        spriteStore.cactus.forEach((entry, idx) => {
+          const isSelected = ev.spriteId ? ev.spriteId === entry.id : ev.spriteIndex === idx;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.className = 'sprite-pick-btn' + (ev.spriteIndex === idx ? ' active' : '');
-          btn.appendChild(createSpriteCanvas(sprite, ev.color, 34, 22));
+          btn.className = 'sprite-pick-btn' + (isSelected ? ' active' : '');
+          btn.title = entry.name || entry.id;
+          btn.appendChild(createSpriteCanvas(getPreviewFrame(entry), ev.color, 34, 22, entry.palette));
           const span = document.createElement('span');
           span.textContent = '#' + idx;
           btn.appendChild(span);
           btn.addEventListener('click', () => {
             ev.spriteIndex = idx;
+            ev.spriteId = entry.id;
             renderTimeline();
             renderInspector();
           });
@@ -1551,6 +1659,10 @@
         const rect = timelineCanvas.getBoundingClientRect();
         const t = xToTime(e.clientX - rect.left);
         const preset = getActivePreset();
+        if (!preset) {
+          showToast('Сначала загрузи sprites/sprites.json');
+          return;
+        }
         const created = preset.create(t);
 
         let lastId = null;
@@ -1700,10 +1812,100 @@
       renderInspector();
     }
 
-    // Стартовая отрисовка
-    renderPalette();
+    // 11. Загрузка спрайтов из ./sprites/sprites.json (v2, SPRITES_FORMAT.md)
+    function showSpritesBanner(text, isError = false, showButton = false) {
+      spritesBannerText.textContent = text;
+      spritesBanner.classList.toggle('error', isError);
+      spritesBannerBtn.hidden = !showButton;
+      spritesBanner.hidden = false;
+    }
+
+    function applySprites(data) {
+      if (!data || data.version !== 2 || !Array.isArray(data.sprites)) {
+        throw new Error('Ожидается sprites.json формата v2 (SPRITES_FORMAT.md)');
+      }
+
+      const byId = {};
+      for (const entry of data.sprites) {
+        if (entry && entry.id) {
+          byId[entry.id] = entry;
+        }
+      }
+
+      const cactus = data.sprites.filter(s => s && s.category === 'cactus' && getPreviewFrame(s));
+      const ptero = data.sprites.filter(s => s && s.category === 'ptero' && getPreviewFrame(s));
+      const rhino = data.sprites.filter(s => s && s.category === 'rhino' && getPreviewFrame(s));
+
+      if (cactus.length === 0 || ptero.length === 0 || rhino.length === 0) {
+        throw new Error('В sprites.json не хватает обязательных категорий (cactus, ptero, rhino)');
+      }
+
+      spriteStore.loaded = true;
+      spriteStore.byId = byId;
+      spriteStore.cactus = cactus;
+      spriteStore.ptero = ptero;
+      spriteStore.rhino = rhino;
+
+      buildPalettePresets();
+      const allPresets = getAllPresets();
+      if (!allPresets.some(p => p.key === state.selectedPresetKey)) {
+        state.selectedPresetKey = allPresets[0] ? allPresets[0].key : null;
+      }
+
+      spritesBanner.hidden = true;
+      renderPalette();
+      renderTimeline();
+      renderInspector();
+    }
+
+    function openSpritesFileDialog() {
+      spritesFileInput.value = '';
+      spritesFileInput.click();
+    }
+
+    loadSpritesBtn.addEventListener('click', openSpritesFileDialog);
+    spritesBannerBtn.addEventListener('click', openSpritesFileDialog);
+
+    spritesFileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          applySprites(parsed);
+          const count = spriteStore.cactus.length + spriteStore.ptero.length + spriteStore.rhino.length;
+          showToast('Загружены спрайты (v2): ' + count + ' шт.');
+        } catch (err) {
+          showSpritesBanner('Ошибка чтения sprites.json: ' + err.message, true, true);
+          showToast('Ошибка чтения sprites.json');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    async function loadSprites() {
+      showSpritesBanner('Загрузка спрайтов из sprites/sprites.json...', false, false);
+      try {
+        const response = await fetch('./sprites/sprites.json', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        const data = await response.json();
+        applySprites(data);
+      } catch (err) {
+        showSpritesBanner(
+          'Не удалось автоматически загрузить sprites/sprites.json. Запусти локальный сервер или выбери файл вручную.',
+          true,
+          true
+        );
+      }
+    }
+
+    // Стартовая отрисовка и загрузка спрайтов v2
     renderTimeline();
     renderInspector();
+    loadSprites();
   </script>
 </body>
 
