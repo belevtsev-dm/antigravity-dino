@@ -499,6 +499,20 @@
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 8px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    .anim-group:hover {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .anim-group.active {
+      background: #eff6ff;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.14);
     }
 
     .anim-group-header {
@@ -526,6 +540,21 @@
       background: #dbeafe;
       padding: 1px 6px;
       border-radius: 999px;
+    }
+
+    .anim-loaded-tag {
+      font-size: 10px;
+      font-weight: 600;
+      color: #15803d;
+      background: #dcfce7;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .badge.accent {
+      background: #eff6ff;
+      color: var(--primary);
+      border: 1px solid #bfdbfe;
     }
 
     .anim-group-info {
@@ -619,11 +648,11 @@
       <div class="controls-grid">
         <div class="field">
           <div class="field-header"><span>Ширина</span><span id="wVal">21</span></div>
-          <input type="range" id="gridW" min="4" max="64" value="21">
+          <input type="range" id="gridW" min="1" max="64" value="21">
         </div>
         <div class="field">
           <div class="field-header"><span>Высота</span><span id="hVal">13</span></div>
-          <input type="range" id="gridH" min="4" max="64" value="13">
+          <input type="range" id="gridH" min="1" max="64" value="13">
         </div>
         <div class="field">
           <div class="field-header"><span>Порог # (тёмный)</span><span id="t1Val">110</span></div>
@@ -696,7 +725,10 @@
         <div class="card">
           <div class="panel-title">
             <span>Сетка для рисования (<strong id="activeFrameTitle">Кадр 1</strong>)</span>
-            <span class="badge" id="dimBadge">21 × 13</span>
+            <div class="row" style="gap:6px;">
+              <span class="badge accent" id="loadedAnimBadge" style="display:none;"></span>
+              <span class="badge" id="dimBadge">21 × 13</span>
+            </div>
           </div>
           <div class="canvas-box">
             <canvas id="editorCanvas"></canvas>
@@ -1458,9 +1490,12 @@
       const spritesFileInput = document.getElementById("spritesFileInput");
       const reloadSpritesBtn = document.getElementById("reloadSpritesBtn");
       const openSpritesFileBtn = document.getElementById("openSpritesFileBtn");
+      const loadedAnimBadge = document.getElementById("loadedAnimBadge");
 
       let spritesCatalog = null;
       let selectedSpriteId = null;
+      let activeSpriteId = null;
+      let activeAnimName = null;
 
       function setSpritesStatus(message, isError = false) {
         spritesStatus.textContent = message;
@@ -1515,6 +1550,61 @@
       function getSelectedSprite() {
         if (!spritesCatalog || !Array.isArray(spritesCatalog.sprites)) return null;
         return spritesCatalog.sprites.find(s => s.id === selectedSpriteId) || null;
+      }
+
+      function loadAnimationIntoEditor(sprite, animName) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
+        const anim = sprite.animations[animName];
+        const rawFrames = Array.isArray(anim.frames) ? anim.frames : [];
+        if (rawFrames.length === 0) return;
+
+        let newH = 0;
+        let newW = 0;
+        rawFrames.forEach(frame => {
+          if (!Array.isArray(frame)) return;
+          if (frame.length > newH) newH = frame.length;
+          frame.forEach(row => {
+            if (typeof row === "string" && row.length > newW) newW = row.length;
+          });
+        });
+        if (newW <= 0 || newH <= 0) return;
+
+        saveHistory();
+        width = newW;
+        height = newH;
+        frames = rawFrames.map(frame =>
+          Array.from({ length: newH }, (_, y) => {
+            const row = (Array.isArray(frame) && typeof frame[y] === "string") ? frame[y] : "";
+            return Array.from({ length: newW }, (_, x) => {
+              const ch = row[x];
+              return (ch === "#" || ch === "@") ? ch : ".";
+            });
+          })
+        );
+        currentFrame = 0;
+        animFrameIndex = 0;
+
+        if (typeof sprite.color === "string" && /^#[0-9a-fA-F]{6}$/.test(sprite.color)) {
+          color1Input.value = sprite.color;
+        }
+
+        const animFps = Number(anim.fps);
+        if (Number.isFinite(animFps) && animFps > 0) {
+          fps = Math.min(24, Math.max(1, Math.round(animFps)));
+          fpsRange.value = fps;
+          fpsVal.textContent = fps;
+        }
+
+        varNameInput.value = (sprite.id || "sprite") + "_" + animName;
+        activeSpriteId = sprite.id || null;
+        activeAnimName = animName;
+
+        loadedAnimBadge.textContent = (sprite.name || sprite.id) + " · " + animName;
+        loadedAnimBadge.style.display = "inline-flex";
+
+        syncDimensionInputs();
+        renderAll();
+        renderSelectedSpriteAnimations();
       }
 
       function renderSelectedSpriteAnimations() {
@@ -1577,14 +1667,16 @@
 
         animEntries.forEach(([animName, anim]) => {
           const animFrames = Array.isArray(anim && anim.frames) ? anim.frames : [];
-          const fpsVal = Number(anim && anim.fps) || 0;
+          const animFpsVal = Number(anim && anim.fps) || 0;
           const firstFrame = animFrames[0];
           const fh = Array.isArray(firstFrame) ? firstFrame.length : 0;
           const fw = fh > 0 && typeof firstFrame[0] === "string" ? firstFrame[0].length : 0;
+          const isLoaded = sprite.id === activeSpriteId && animName === activeAnimName;
 
           const group = document.createElement("div");
-          group.className = "anim-group";
+          group.className = "anim-group" + (isLoaded ? " active" : "");
           group.dataset.animName = animName;
+          group.title = "Нажмите, чтобы загрузить кадры анимации в «Сетка для рисования»";
 
           const gHeader = document.createElement("div");
           gHeader.className = "anim-group-header";
@@ -1600,10 +1692,16 @@
             defTag.textContent = "default";
             gName.appendChild(defTag);
           }
+          if (isLoaded) {
+            const loadedTag = document.createElement("span");
+            loadedTag.className = "anim-loaded-tag";
+            loadedTag.textContent = "в редакторе";
+            gName.appendChild(loadedTag);
+          }
 
           const gInfo = document.createElement("div");
           gInfo.className = "anim-group-info";
-          const fpsText = fpsVal > 0 ? fpsVal + " fps" : "статика";
+          const fpsText = animFpsVal > 0 ? animFpsVal + " fps" : "статика";
           gInfo.textContent = fw + "×" + fh + " · " + fpsText + " · " + animFrames.length + " к.";
 
           gHeader.appendChild(gName);
@@ -1634,6 +1732,7 @@
           });
 
           group.appendChild(framesRow);
+          group.onclick = () => loadAnimationIntoEditor(sprite, animName);
           groupsWrap.appendChild(group);
         });
 
