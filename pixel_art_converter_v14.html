@@ -671,6 +671,7 @@
     }
 
     .anim-frame-item {
+      position: relative;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
     }
@@ -678,6 +679,33 @@
     .anim-frame-item:hover {
       border-color: var(--primary);
       background: #f8fafc;
+    }
+
+    .anim-frame-del-btn {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.72;
+      cursor: pointer;
+    }
+
+    .anim-frame-del-btn:hover {
+      opacity: 1;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: #fecaca;
     }
 
     .anim-add-frame-btn {
@@ -2015,6 +2043,76 @@
         return form;
       }
 
+      function deleteSprite(sprite) {
+        if (!spritesCatalog || !Array.isArray(spritesCatalog.sprites) || !sprite) return;
+        const label = (sprite.name || sprite.id) + (sprite.id ? " (" + sprite.id + ")" : "");
+        if (!confirm("Удалить спрайт «" + label + "»?")) return;
+
+        const idx = spritesCatalog.sprites.findIndex(s => s.id === sprite.id);
+        if (idx === -1) return;
+        spritesCatalog.sprites.splice(idx, 1);
+
+        if (activeSpriteId === sprite.id) {
+          activeSpriteId = null;
+          activeAnimName = null;
+        }
+        if (selectedSpriteId === sprite.id) {
+          const nextSprite = spritesCatalog.sprites[idx] || spritesCatalog.sprites[idx - 1] || null;
+          selectedSpriteId = nextSprite ? nextSprite.id : null;
+          editingSpriteMeta = false;
+        }
+
+        markSpritesDirty(true);
+        renderSpritesPreview();
+      }
+
+      function deleteAnimation(sprite, animName) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
+        const animKeys = Object.keys(sprite.animations);
+        if (animKeys.length <= 1) return;
+
+        if (!confirm("Удалить анимацию «" + animName + "» у спрайта «" + (sprite.name || sprite.id) + "»?")) {
+          return;
+        }
+
+        delete sprite.animations[animName];
+        const remainingKeys = Object.keys(sprite.animations);
+        if (sprite.defaultAnimation === animName) {
+          sprite.defaultAnimation = remainingKeys[0] || "";
+        }
+        if (activeSpriteId === sprite.id && activeAnimName === animName) {
+          activeSpriteId = null;
+          activeAnimName = null;
+        }
+
+        markSpritesDirty(true);
+        renderSpritesPreview();
+      }
+
+      function deleteFrameFromAnimation(sprite, animName, frameIdx) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
+        const anim = sprite.animations[animName];
+        if (!Array.isArray(anim.frames) || anim.frames.length <= 1) return;
+        if (frameIdx < 0 || frameIdx >= anim.frames.length) return;
+
+        if (!confirm("Удалить Кадр " + (frameIdx + 1) + " из анимации «" + animName + "»?")) {
+          return;
+        }
+
+        anim.frames.splice(frameIdx, 1);
+        if (anim.frames.length === 1) {
+          anim.fps = 0;
+        }
+
+        markSpritesDirty(true);
+        renderSpritesPreview();
+
+        if (activeSpriteId === sprite.id && activeAnimName === animName) {
+          const nextIdx = Math.min(currentFrame, anim.frames.length - 1);
+          loadAnimationIntoEditor(sprite, animName, nextIdx);
+        }
+      }
+
       function renderSelectedSpriteAnimations() {
         spriteAnimationsPanel.innerHTML = "";
         const sprite = getSelectedSprite();
@@ -2075,8 +2173,15 @@
           renderSelectedSpriteAnimations();
         };
 
+        const deleteSpriteBtn = document.createElement("button");
+        deleteSpriteBtn.className = "btn-xs danger";
+        deleteSpriteBtn.textContent = "🗑";
+        deleteSpriteBtn.title = "Удалить спрайт";
+        deleteSpriteBtn.onclick = () => deleteSprite(sprite);
+
         rightWrap.appendChild(metaWrap);
         rightWrap.appendChild(editMetaBtn);
+        rightWrap.appendChild(deleteSpriteBtn);
 
         header.appendChild(titleWrap);
         header.appendChild(rightWrap);
@@ -2131,13 +2236,33 @@
             gName.appendChild(loadedTag);
           }
 
+          const gRight = document.createElement("div");
+          gRight.className = "row";
+          gRight.style.gap = "6px";
+
           const gInfo = document.createElement("div");
           gInfo.className = "anim-group-info";
           const fpsText = animFpsVal > 0 ? animFpsVal + " fps" : "статика";
           gInfo.textContent = fw + "×" + fh + " · " + fpsText + " · " + animFrames.length + " к.";
 
+          const delAnimBtn = document.createElement("button");
+          delAnimBtn.type = "button";
+          delAnimBtn.className = "btn-xs danger";
+          delAnimBtn.textContent = "🗑";
+          delAnimBtn.disabled = animEntries.length <= 1;
+          delAnimBtn.title = animEntries.length <= 1
+            ? "Нельзя удалить единственную анимацию спрайта"
+            : "Удалить анимацию «" + animName + "»";
+          delAnimBtn.onclick = e => {
+            e.stopPropagation();
+            deleteAnimation(sprite, animName);
+          };
+
+          gRight.appendChild(gInfo);
+          gRight.appendChild(delAnimBtn);
+
           gHeader.appendChild(gName);
-          gHeader.appendChild(gInfo);
+          gHeader.appendChild(gRight);
           group.appendChild(gHeader);
 
           const framesRow = document.createElement("div");
@@ -2148,6 +2273,19 @@
             item.className = "anim-frame-item";
             item.dataset.frameIndex = String(idx);
             item.title = "Открыть Кадр " + (idx + 1) + " в редакторе";
+
+            if (animFrames.length > 1) {
+              const delFrameBtn = document.createElement("button");
+              delFrameBtn.type = "button";
+              delFrameBtn.className = "anim-frame-del-btn";
+              delFrameBtn.textContent = "×";
+              delFrameBtn.title = "Удалить Кадр " + (idx + 1);
+              delFrameBtn.onclick = e => {
+                e.stopPropagation();
+                deleteFrameFromAnimation(sprite, animName, idx);
+              };
+              item.appendChild(delFrameBtn);
+            }
 
             const thumb = document.createElement("div");
             thumb.className = "anim-frame-thumb";
