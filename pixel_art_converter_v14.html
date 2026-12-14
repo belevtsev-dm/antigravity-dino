@@ -607,6 +607,102 @@
       padding: 16px 12px;
       text-align: center;
     }
+
+    .badge.warn {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #fde68a;
+    }
+
+    .btn-xs {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    .inline-form {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .inline-form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .inline-form label.form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .inline-form input[type="text"],
+    .inline-form input[type="number"],
+    .inline-form select {
+      width: 100%;
+      padding: 5px 7px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px;
+      color: var(--text);
+      background: #ffffff;
+    }
+
+    .inline-form-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .inline-form-error {
+      font-size: 11px;
+      color: #b91c1c;
+    }
+
+    .anim-frame-item {
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .anim-frame-item:hover {
+      border-color: var(--primary);
+      background: #f8fafc;
+    }
+
+    .anim-add-frame-btn {
+      background: #ffffff;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 6px 10px;
+      min-width: 58px;
+      min-height: 62px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--primary);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .anim-add-frame-btn:hover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
   </style>
 </head>
 
@@ -727,6 +823,8 @@
             <span>Сетка для рисования (<strong id="activeFrameTitle">Кадр 1</strong>)</span>
             <div class="row" style="gap:6px;">
               <span class="badge accent" id="loadedAnimBadge" style="display:none;"></span>
+              <button id="applyAnimBtn" class="primary btn-xs" style="display:none;"
+                title="Сохранить текущие кадры, цвет и FPS в выбранную анимацию спрайта">💾 Сохранить в спрайт</button>
               <span class="badge" id="dimBadge">21 × 13</span>
             </div>
           </div>
@@ -744,27 +842,104 @@
             <div class="row" style="gap:8px;">
               <span>📦 Спрайты из <code>sprites/sprites.json</code></span>
               <span class="badge" id="spritesCountBadge">0 шт.</span>
+              <span class="badge warn" id="spritesDirtyBadge" style="display:none;">● не сохранено</span>
             </div>
             <div class="row" style="gap:6px;">
               <input type="file" id="spritesFileInput" accept=".json,application/json" style="display:none;">
               <button id="reloadSpritesBtn" title="Перезагрузить sprites/sprites.json">🔄 Обновить</button>
               <button id="openSpritesFileBtn" title="Открыть sprites.json с диска">📂 Открыть JSON</button>
+              <button id="saveSpritesJsonBtn" class="primary" title="Сохранить sprites.json на диск">💾 Сохранить JSON</button>
             </div>
           </div>
           <div id="spritesStatus" class="sprites-status">Загрузка sprites/sprites.json...</div>
           <div id="spritesSplit" class="sprites-split" style="display:none;">
             <div class="sprites-pane">
               <div class="sprites-pane-title">
-                <span>Спрайты</span>
-                <span>масштаб 2x</span>
+                <span>Спрайты (2x)</span>
+                <button id="toggleNewSpriteFormBtn" class="btn-xs" title="Добавить новый спрайт в sprites.json">➕ Спрайт</button>
+              </div>
+              <div id="newSpriteForm" class="inline-form" style="display:none;">
+                <div class="inline-form-grid">
+                  <label class="form-field">ID (латиница, _)
+                    <input type="text" id="newSpriteId" placeholder="cactus_big">
+                  </label>
+                  <label class="form-field">Название
+                    <input type="text" id="newSpriteName" placeholder="Большой кактус">
+                  </label>
+                  <label class="form-field">Категория
+                    <select id="newSpriteCategory">
+                      <option value="cactus">cactus</option>
+                      <option value="dino">dino</option>
+                      <option value="rhino">rhino</option>
+                      <option value="ptero">ptero</option>
+                      <option value="cloud">cloud</option>
+                      <option value="rock">rock</option>
+                    </select>
+                  </label>
+                  <label class="form-field">Начальная анимация
+                    <input type="text" id="newSpriteAnimName" value="idle" list="animNameSuggestions">
+                  </label>
+                  <label class="form-field">pixelSize
+                    <input type="number" id="newSpritePixelSize" value="3" min="0.5" max="12" step="0.5">
+                  </label>
+                  <label class="form-field">Цвет (#)
+                    <input type="color" id="newSpriteColor" value="#15803d" style="width:100%;height:28px;">
+                  </label>
+                </div>
+                <label class="check-label" style="font-size:12px;">
+                  <input type="checkbox" id="newSpriteUseEditor" checked> Взять кадры из текущего редактора
+                </label>
+                <div id="newSpriteError" class="inline-form-error" style="display:none;"></div>
+                <div class="inline-form-actions">
+                  <button id="cancelNewSpriteBtn" class="btn-xs">Отмена</button>
+                  <button id="createNewSpriteBtn" class="primary btn-xs">Создать</button>
+                </div>
               </div>
               <div id="spritesPreviewGrid" class="sprites-preview-grid"></div>
             </div>
             <div class="sprites-pane sprites-pane-right">
               <div class="sprites-pane-title">
-                <span>Анимации и кадры</span>
-                <span id="selectedSpriteAnimCount"></span>
+                <div class="row" style="gap:6px;">
+                  <span>Анимации и кадры</span>
+                  <span id="selectedSpriteAnimCount"></span>
+                </div>
+                <button id="toggleNewAnimFormBtn" class="btn-xs" title="Добавить новую анимацию выбранному спрайту">➕ Анимация</button>
               </div>
+              <div id="newAnimForm" class="inline-form" style="display:none;">
+                <div class="inline-form-grid">
+                  <label class="form-field">Имя анимации
+                    <input type="text" id="newAnimName" placeholder="jump" list="animNameSuggestions">
+                  </label>
+                  <label class="form-field">FPS (0 = статика)
+                    <input type="number" id="newAnimFps" value="8" min="0" max="24" step="1">
+                  </label>
+                </div>
+                <label class="form-field">Источник кадров
+                  <select id="newAnimSource">
+                    <option value="editor">Из текущего редактора</option>
+                    <option value="clone">Копия текущей default-анимации</option>
+                    <option value="empty">Пустой кадр (размер спрайта)</option>
+                  </select>
+                </label>
+                <label class="check-label" style="font-size:12px;">
+                  <input type="checkbox" id="newAnimSetDefault"> Сделать анимацией по умолчанию (defaultAnimation)
+                </label>
+                <div id="newAnimError" class="inline-form-error" style="display:none;"></div>
+                <div class="inline-form-actions">
+                  <button id="cancelNewAnimBtn" class="btn-xs">Отмена</button>
+                  <button id="createNewAnimBtn" class="primary btn-xs">Добавить</button>
+                </div>
+              </div>
+              <datalist id="animNameSuggestions">
+                <option value="idle"></option>
+                <option value="run"></option>
+                <option value="dash"></option>
+                <option value="dash_idle"></option>
+                <option value="dead"></option>
+                <option value="jump"></option>
+                <option value="fly"></option>
+                <option value="brake"></option>
+              </datalist>
               <div id="spriteAnimationsPanel">
                 <div class="sprites-empty-hint">Выберите спрайт слева, чтобы увидеть его анимации и кадры.</div>
               </div>
@@ -1454,7 +1629,7 @@
       };
 
       window.addEventListener("keydown", e => {
-        const isInput = ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName);
+        const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
         if (isInput) return;
 
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
@@ -1477,11 +1652,12 @@
         }
       });
 
-      // === Загрузка и предпросмотр спрайтов из sprites/sprites.json (v2) ===
+      // === Загрузка, редактирование и сохранение спрайтов из sprites/sprites.json (v2) ===
       const SPRITES_URL = "sprites/sprites.json";
       const SPRITE_PREVIEW_SCALE = 2;
 
       const spritesCountBadge = document.getElementById("spritesCountBadge");
+      const spritesDirtyBadge = document.getElementById("spritesDirtyBadge");
       const spritesStatus = document.getElementById("spritesStatus");
       const spritesSplit = document.getElementById("spritesSplit");
       const spritesPreviewGrid = document.getElementById("spritesPreviewGrid");
@@ -1490,17 +1666,76 @@
       const spritesFileInput = document.getElementById("spritesFileInput");
       const reloadSpritesBtn = document.getElementById("reloadSpritesBtn");
       const openSpritesFileBtn = document.getElementById("openSpritesFileBtn");
+      const saveSpritesJsonBtn = document.getElementById("saveSpritesJsonBtn");
       const loadedAnimBadge = document.getElementById("loadedAnimBadge");
+      const applyAnimBtn = document.getElementById("applyAnimBtn");
+
+      const toggleNewSpriteFormBtn = document.getElementById("toggleNewSpriteFormBtn");
+      const newSpriteForm = document.getElementById("newSpriteForm");
+      const newSpriteIdInput = document.getElementById("newSpriteId");
+      const newSpriteNameInput = document.getElementById("newSpriteName");
+      const newSpriteCategoryInput = document.getElementById("newSpriteCategory");
+      const newSpriteAnimNameInput = document.getElementById("newSpriteAnimName");
+      const newSpritePixelSizeInput = document.getElementById("newSpritePixelSize");
+      const newSpriteColorInput = document.getElementById("newSpriteColor");
+      const newSpriteUseEditorInput = document.getElementById("newSpriteUseEditor");
+      const newSpriteError = document.getElementById("newSpriteError");
+      const cancelNewSpriteBtn = document.getElementById("cancelNewSpriteBtn");
+      const createNewSpriteBtn = document.getElementById("createNewSpriteBtn");
+
+      const toggleNewAnimFormBtn = document.getElementById("toggleNewAnimFormBtn");
+      const newAnimForm = document.getElementById("newAnimForm");
+      const newAnimNameInput = document.getElementById("newAnimName");
+      const newAnimFpsInput = document.getElementById("newAnimFps");
+      const newAnimSourceInput = document.getElementById("newAnimSource");
+      const newAnimSetDefaultInput = document.getElementById("newAnimSetDefault");
+      const newAnimError = document.getElementById("newAnimError");
+      const cancelNewAnimBtn = document.getElementById("cancelNewAnimBtn");
+      const createNewAnimBtn = document.getElementById("createNewAnimBtn");
 
       let spritesCatalog = null;
       let selectedSpriteId = null;
       let activeSpriteId = null;
       let activeAnimName = null;
+      let hasUnsavedSpritesChanges = false;
+      let spritesFileHandle = null;
+      let editingSpriteMeta = false;
 
       function setSpritesStatus(message, isError = false) {
         spritesStatus.textContent = message;
         spritesStatus.classList.toggle("error", isError);
         spritesStatus.style.display = message ? "block" : "none";
+      }
+
+      function markSpritesDirty(isDirty) {
+        hasUnsavedSpritesChanges = Boolean(isDirty);
+        spritesDirtyBadge.style.display = hasUnsavedSpritesChanges ? "inline-flex" : "none";
+      }
+
+      function ensureSpritesCatalog() {
+        if (!spritesCatalog) {
+          spritesCatalog = {
+            schema: "antigravity-dino-sprites",
+            version: 2,
+            defaultPixelSize: 3,
+            sprites: []
+          };
+        }
+        return spritesCatalog;
+      }
+
+      function serializeEditorFramesForSprite(sprite) {
+        const keepAt = Boolean(sprite && sprite.palette && sprite.palette["@"]);
+        return frames.map(grid =>
+          Array.from({ length: height }, (_, y) =>
+            Array.from({ length: width }, (_, x) => {
+              const ch = (grid[y] && grid[y][x]) || ".";
+              if (ch === ".") return ".";
+              if (ch === "@" && keepAt) return "@";
+              return "#";
+            }).join("")
+          )
+        );
       }
 
       function getSpritePreviewFrame(sprite) {
@@ -1552,7 +1787,24 @@
         return spritesCatalog.sprites.find(s => s.id === selectedSpriteId) || null;
       }
 
-      function loadAnimationIntoEditor(sprite, animName) {
+      function getActiveSprite() {
+        if (!spritesCatalog || !Array.isArray(spritesCatalog.sprites)) return null;
+        return spritesCatalog.sprites.find(s => s.id === activeSpriteId) || null;
+      }
+
+      function updateLoadedAnimHeader() {
+        const sprite = getActiveSprite();
+        if (sprite && activeAnimName && sprite.animations && sprite.animations[activeAnimName]) {
+          loadedAnimBadge.textContent = (sprite.name || sprite.id) + " · " + activeAnimName;
+          loadedAnimBadge.style.display = "inline-flex";
+          applyAnimBtn.style.display = "inline-flex";
+        } else {
+          loadedAnimBadge.style.display = "none";
+          applyAnimBtn.style.display = "none";
+        }
+      }
+
+      function loadAnimationIntoEditor(sprite, animName, initialFrameIndex = 0) {
         if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
         const anim = sprite.animations[animName];
         const rawFrames = Array.isArray(anim.frames) ? anim.frames : [];
@@ -1581,8 +1833,9 @@
             });
           })
         );
-        currentFrame = 0;
-        animFrameIndex = 0;
+        const clampedFrame = Math.max(0, Math.min(frames.length - 1, initialFrameIndex));
+        currentFrame = clampedFrame;
+        animFrameIndex = clampedFrame;
 
         if (typeof sprite.color === "string" && /^#[0-9a-fA-F]{6}$/.test(sprite.color)) {
           color1Input.value = sprite.color;
@@ -1599,19 +1852,177 @@
         activeSpriteId = sprite.id || null;
         activeAnimName = animName;
 
-        loadedAnimBadge.textContent = (sprite.name || sprite.id) + " · " + animName;
-        loadedAnimBadge.style.display = "inline-flex";
-
+        updateLoadedAnimHeader();
         syncDimensionInputs();
         renderAll();
         renderSelectedSpriteAnimations();
       }
 
+      function applyEditorToActiveAnimation() {
+        const sprite = getActiveSprite();
+        if (!sprite || !activeAnimName || !sprite.animations || !sprite.animations[activeAnimName]) {
+          return;
+        }
+        const anim = sprite.animations[activeAnimName];
+        anim.frames = serializeEditorFramesForSprite(sprite);
+        anim.fps = frames.length <= 1 ? 0 : fps;
+
+        if (/^#[0-9a-fA-F]{6}$/.test(color1Input.value)) {
+          sprite.color = color1Input.value;
+        }
+
+        markSpritesDirty(true);
+        renderSpritesPreview();
+
+        const origText = applyAnimBtn.textContent;
+        applyAnimBtn.textContent = "✅ Сохранено";
+        setTimeout(() => { applyAnimBtn.textContent = origText; }, 1200);
+      }
+
+      function addFrameToAnimation(sprite, animName) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
+        const anim = sprite.animations[animName];
+        if (!Array.isArray(anim.frames)) anim.frames = [];
+
+        const refFrame = anim.frames[anim.frames.length - 1] || getSpritePreviewFrame(sprite);
+        const fh = Array.isArray(refFrame) && refFrame.length > 0 ? refFrame.length : height;
+        const fw = (Array.isArray(refFrame) && typeof refFrame[0] === "string" && refFrame[0].length > 0)
+          ? refFrame[0].length
+          : width;
+
+        const blankFrame = Array.from({ length: fh }, () => ".".repeat(fw));
+        anim.frames.push(blankFrame);
+        if (anim.frames.length >= 2 && (!Number(anim.fps) || Number(anim.fps) <= 0)) {
+          anim.fps = 8;
+        }
+
+        markSpritesDirty(true);
+        renderSpritesPreview();
+        loadAnimationIntoEditor(sprite, animName, anim.frames.length - 1);
+      }
+
+      function renderSpriteMetaEditor(sprite, animKeys) {
+        const form = document.createElement("div");
+        form.className = "inline-form";
+
+        const grid = document.createElement("div");
+        grid.className = "inline-form-grid";
+
+        const nameField = document.createElement("label");
+        nameField.className = "form-field";
+        nameField.textContent = "Название";
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.value = sprite.name || "";
+        nameField.appendChild(nameInput);
+
+        const catField = document.createElement("label");
+        catField.className = "form-field";
+        catField.textContent = "Категория";
+        const catSelect = document.createElement("select");
+        const categories = ["dino", "cactus", "rhino", "ptero", "cloud", "rock"];
+        if (sprite.category && !categories.includes(sprite.category)) {
+          categories.push(sprite.category);
+        }
+        categories.forEach(cat => {
+          const opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          if (cat === sprite.category) opt.selected = true;
+          catSelect.appendChild(opt);
+        });
+        catField.appendChild(catSelect);
+
+        const pxField = document.createElement("label");
+        pxField.className = "form-field";
+        pxField.textContent = "pixelSize";
+        const pxInput = document.createElement("input");
+        pxInput.type = "number";
+        pxInput.min = "0.5";
+        pxInput.max = "12";
+        pxInput.step = "0.5";
+        pxInput.value = sprite.pixelSize != null ? String(sprite.pixelSize) : "3";
+        pxField.appendChild(pxInput);
+
+        const colorField = document.createElement("label");
+        colorField.className = "form-field";
+        colorField.textContent = "Цвет (#)";
+        const colorInput = document.createElement("input");
+        colorInput.type = "color";
+        colorInput.style.width = "100%";
+        colorInput.style.height = "28px";
+        colorInput.value = /^#[0-9a-fA-F]{6}$/.test(sprite.color || "") ? sprite.color : "#0f172a";
+        colorField.appendChild(colorInput);
+
+        grid.appendChild(nameField);
+        grid.appendChild(catField);
+        grid.appendChild(pxField);
+        grid.appendChild(colorField);
+        form.appendChild(grid);
+
+        const defField = document.createElement("label");
+        defField.className = "form-field";
+        defField.textContent = "Анимация по умолчанию (defaultAnimation)";
+        const defSelect = document.createElement("select");
+        animKeys.forEach(k => {
+          const opt = document.createElement("option");
+          opt.value = k;
+          opt.textContent = k;
+          if (k === sprite.defaultAnimation) opt.selected = true;
+          defSelect.appendChild(opt);
+        });
+        defField.appendChild(defSelect);
+        if (animKeys.length > 0) {
+          form.appendChild(defField);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "inline-form-actions";
+        const cancelBtn = document.createElement("button");
+        cancelBtn.className = "btn-xs";
+        cancelBtn.textContent = "Закрыть";
+        cancelBtn.onclick = () => {
+          editingSpriteMeta = false;
+          renderSelectedSpriteAnimations();
+        };
+        const saveBtn = document.createElement("button");
+        saveBtn.className = "primary btn-xs";
+        saveBtn.textContent = "Применить";
+        saveBtn.onclick = () => {
+          const nextName = nameInput.value.trim();
+          const nextPx = parseFloat(pxInput.value);
+          if (nextName) sprite.name = nextName;
+          sprite.category = catSelect.value;
+          sprite.color = colorInput.value;
+          if (Number.isFinite(nextPx) && nextPx > 0) sprite.pixelSize = nextPx;
+          if (animKeys.length > 0 && defSelect.value) {
+            sprite.defaultAnimation = defSelect.value;
+          }
+          if (sprite.id === activeSpriteId) {
+            color1Input.value = sprite.color;
+            renderEditor();
+            updatePreviews();
+            updateLoadedAnimHeader();
+          }
+          editingSpriteMeta = false;
+          markSpritesDirty(true);
+          renderSpritesPreview();
+        };
+        actions.appendChild(cancelBtn);
+        actions.appendChild(saveBtn);
+        form.appendChild(actions);
+
+        return form;
+      }
+
       function renderSelectedSpriteAnimations() {
         spriteAnimationsPanel.innerHTML = "";
         const sprite = getSelectedSprite();
+        toggleNewAnimFormBtn.disabled = !sprite;
+
         if (!sprite) {
           selectedSpriteAnimCount.textContent = "";
+          newAnimForm.style.display = "none";
           const hint = document.createElement("div");
           hint.className = "sprites-empty-hint";
           hint.textContent = "Выберите спрайт слева, чтобы увидеть его анимации и кадры.";
@@ -1623,6 +2034,7 @@
           ? sprite.animations
           : {};
         const animEntries = Object.entries(animations);
+        const animKeys = animEntries.map(([k]) => k);
         const totalFrames = animEntries.reduce(
           (sum, [, anim]) => sum + (Array.isArray(anim && anim.frames) ? anim.frames.length : 0),
           0
@@ -1643,6 +2055,10 @@
         titleWrap.appendChild(colorDot);
         titleWrap.appendChild(titleText);
 
+        const rightWrap = document.createElement("div");
+        rightWrap.className = "row";
+        rightWrap.style.gap = "6px";
+
         const metaWrap = document.createElement("div");
         metaWrap.className = "sprite-detail-meta";
         const metaParts = [sprite.id || "—"];
@@ -1650,14 +2066,30 @@
         if (sprite.pixelSize != null) metaParts.push("px: " + sprite.pixelSize);
         metaWrap.textContent = metaParts.join(" · ");
 
+        const editMetaBtn = document.createElement("button");
+        editMetaBtn.className = "btn-xs" + (editingSpriteMeta ? " active" : "");
+        editMetaBtn.textContent = "✏️";
+        editMetaBtn.title = "Редактировать параметры спрайта";
+        editMetaBtn.onclick = () => {
+          editingSpriteMeta = !editingSpriteMeta;
+          renderSelectedSpriteAnimations();
+        };
+
+        rightWrap.appendChild(metaWrap);
+        rightWrap.appendChild(editMetaBtn);
+
         header.appendChild(titleWrap);
-        header.appendChild(metaWrap);
+        header.appendChild(rightWrap);
         spriteAnimationsPanel.appendChild(header);
+
+        if (editingSpriteMeta) {
+          spriteAnimationsPanel.appendChild(renderSpriteMetaEditor(sprite, animKeys));
+        }
 
         if (animEntries.length === 0) {
           const hint = document.createElement("div");
           hint.className = "sprites-empty-hint";
-          hint.textContent = "У этого спрайта нет анимаций.";
+          hint.textContent = "У этого спрайта нет анимаций. Нажмите «➕ Анимация», чтобы добавить.";
           spriteAnimationsPanel.appendChild(hint);
           return;
         }
@@ -1715,6 +2147,7 @@
             const item = document.createElement("div");
             item.className = "anim-frame-item";
             item.dataset.frameIndex = String(idx);
+            item.title = "Открыть Кадр " + (idx + 1) + " в редакторе";
 
             const thumb = document.createElement("div");
             thumb.className = "anim-frame-thumb";
@@ -1728,11 +2161,26 @@
 
             item.appendChild(thumb);
             item.appendChild(label);
+            item.onclick = e => {
+              e.stopPropagation();
+              loadAnimationIntoEditor(sprite, animName, idx);
+            };
             framesRow.appendChild(item);
           });
 
+          const addFrameTile = document.createElement("button");
+          addFrameTile.type = "button";
+          addFrameTile.className = "anim-add-frame-btn";
+          addFrameTile.title = "Добавить новый пустой кадр в анимацию «" + animName + "»";
+          addFrameTile.innerHTML = "<span>➕</span><span>Кадр</span>";
+          addFrameTile.onclick = e => {
+            e.stopPropagation();
+            addFrameToAnimation(sprite, animName);
+          };
+          framesRow.appendChild(addFrameTile);
+
           group.appendChild(framesRow);
-          group.onclick = () => loadAnimationIntoEditor(sprite, animName);
+          group.onclick = () => loadAnimationIntoEditor(sprite, animName, 0);
           groupsWrap.appendChild(group);
         });
 
@@ -1740,6 +2188,9 @@
       }
 
       function selectSprite(spriteId) {
+        if (selectedSpriteId !== spriteId) {
+          editingSpriteMeta = false;
+        }
         selectedSpriteId = spriteId;
         const cards = spritesPreviewGrid.querySelectorAll(".sprite-card");
         cards.forEach(card => {
@@ -1756,19 +2207,32 @@
 
         spritesCountBadge.textContent = list.length + " шт.";
 
-        if (list.length === 0) {
+        if (!spritesCatalog) {
           spritesSplit.style.display = "none";
           selectedSpriteId = null;
-          setSpritesStatus("В файле sprites.json нет спрайтов.");
+          updateLoadedAnimHeader();
+          return;
+        }
+
+        setSpritesStatus("");
+        spritesSplit.style.display = "grid";
+
+        if (list.length === 0) {
+          selectedSpriteId = null;
+          const empty = document.createElement("div");
+          empty.className = "sprites-empty-hint";
+          empty.style.gridColumn = "1 / -1";
+          empty.textContent = "Спрайтов пока нет. Нажмите «➕ Спрайт», чтобы создать первый.";
+          spritesPreviewGrid.appendChild(empty);
+          updateLoadedAnimHeader();
+          renderSelectedSpriteAnimations();
           return;
         }
 
         if (!list.some(s => s.id === selectedSpriteId)) {
           selectedSpriteId = list[0].id || null;
+          editingSpriteMeta = false;
         }
-
-        setSpritesStatus("");
-        spritesSplit.style.display = "grid";
 
         list.forEach(sprite => {
           const card = document.createElement("div");
@@ -1811,6 +2275,7 @@
           spritesPreviewGrid.appendChild(card);
         });
 
+        updateLoadedAnimHeader();
         renderSelectedSpriteAnimations();
       }
 
@@ -1824,10 +2289,14 @@
           throw new Error("Ожидается формат antigravity-dino-sprites v2");
         }
         spritesCatalog = data;
+        markSpritesDirty(false);
         renderSpritesPreview();
       }
 
       async function loadSpritesFromUrl() {
+        if (hasUnsavedSpritesChanges && !confirm("Есть несохранённые изменения в спрайтах. Перезагрузить sprites/sprites.json и сбросить их?")) {
+          return;
+        }
         setSpritesStatus("Загрузка " + SPRITES_URL + "...");
         try {
           const resp = await fetch(SPRITES_URL, { cache: "no-store" });
@@ -1835,12 +2304,14 @@
             throw new Error("HTTP " + resp.status);
           }
           const data = await resp.json();
+          spritesFileHandle = null;
           applySpritesCatalog(data);
         } catch (err) {
           spritesCatalog = null;
           selectedSpriteId = null;
           spritesCountBadge.textContent = "0 шт.";
           spritesSplit.style.display = "none";
+          updateLoadedAnimHeader();
           setSpritesStatus(
             "Не удалось загрузить " + SPRITES_URL + " (" + err.message + "). " +
             "Если страница открыта как файл, нажмите «Открыть JSON» и выберите sprites/sprites.json.",
@@ -1849,8 +2320,246 @@
         }
       }
 
+      async function saveSpritesJsonToDisk() {
+        const catalog = ensureSpritesCatalog();
+        const jsonText = JSON.stringify(catalog, null, 2) + "\n";
+
+        try {
+          if (spritesFileHandle && typeof spritesFileHandle.createWritable === "function") {
+            const writable = await spritesFileHandle.createWritable();
+            await writable.write(jsonText);
+            await writable.close();
+          } else if (typeof window.showSaveFilePicker === "function") {
+            const handle = await window.showSaveFilePicker({
+              suggestedName: "sprites.json",
+              types: [
+                {
+                  description: "JSON (sprites.json)",
+                  accept: { "application/json": [".json"] }
+                }
+              ]
+            });
+            const writable = await handle.createWritable();
+            await writable.write(jsonText);
+            await writable.close();
+            spritesFileHandle = handle;
+          } else {
+            const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "sprites.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          }
+
+          markSpritesDirty(false);
+          const orig = saveSpritesJsonBtn.textContent;
+          saveSpritesJsonBtn.textContent = "✅ Сохранено!";
+          setTimeout(() => { saveSpritesJsonBtn.textContent = orig; }, 1400);
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          setSpritesStatus("Ошибка сохранения JSON: " + err.message, true);
+        }
+      }
+
+      // === Форма добавления нового спрайта ===
+      function showNewSpriteError(msg) {
+        newSpriteError.textContent = msg;
+        newSpriteError.style.display = msg ? "block" : "none";
+      }
+
+      toggleNewSpriteFormBtn.onclick = () => {
+        const isOpen = newSpriteForm.style.display !== "none";
+        if (isOpen) {
+          newSpriteForm.style.display = "none";
+          return;
+        }
+        newSpriteColorInput.value = color1Input.value;
+        newSpriteIdInput.value = "";
+        newSpriteNameInput.value = "";
+        showNewSpriteError("");
+        newSpriteForm.style.display = "flex";
+        newSpriteIdInput.focus();
+      };
+
+      cancelNewSpriteBtn.onclick = () => {
+        newSpriteForm.style.display = "none";
+      };
+
+      createNewSpriteBtn.onclick = () => {
+        const catalog = ensureSpritesCatalog();
+        const id = newSpriteIdInput.value.trim();
+        const name = newSpriteNameInput.value.trim();
+        const category = newSpriteCategoryInput.value;
+        const animName = newSpriteAnimNameInput.value.trim() || "idle";
+        const pixelSize = parseFloat(newSpritePixelSizeInput.value);
+        const color = newSpriteColorInput.value || "#15803d";
+
+        if (!/^[a-zA-Z0-9_]+$/.test(id)) {
+          showNewSpriteError("ID должен содержать только латиницу, цифры и знак _.");
+          return;
+        }
+        if (catalog.sprites.some(s => s.id === id)) {
+          showNewSpriteError("Спрайт с ID «" + id + "» уже существует.");
+          return;
+        }
+        if (!name) {
+          showNewSpriteError("Укажите название спрайта.");
+          return;
+        }
+        if (!/^[a-zA-Z0-9_]+$/.test(animName)) {
+          showNewSpriteError("Имя анимации: только латиница, цифры и _.");
+          return;
+        }
+        if (!Number.isFinite(pixelSize) || pixelSize <= 0) {
+          showNewSpriteError("Некорректный pixelSize.");
+          return;
+        }
+
+        const spriteFrames = newSpriteUseEditorInput.checked
+          ? serializeEditorFramesForSprite(null)
+          : [Array.from({ length: 12 }, () => ".".repeat(12))];
+        const animFps = spriteFrames.length <= 1 ? 0 : fps;
+
+        const newSprite = {
+          id,
+          name,
+          category,
+          color,
+          pixelSize,
+          defaultAnimation: animName,
+          animations: {
+            [animName]: {
+              fps: animFps,
+              frames: spriteFrames
+            }
+          }
+        };
+
+        catalog.sprites.push(newSprite);
+        selectedSpriteId = id;
+        editingSpriteMeta = false;
+        newSpriteForm.style.display = "none";
+        markSpritesDirty(true);
+        renderSpritesPreview();
+        loadAnimationIntoEditor(newSprite, animName, 0);
+      };
+
+      // === Форма добавления новой анимации ===
+      function showNewAnimError(msg) {
+        newAnimError.textContent = msg;
+        newAnimError.style.display = msg ? "block" : "none";
+      }
+
+      toggleNewAnimFormBtn.onclick = () => {
+        const sprite = getSelectedSprite();
+        if (!sprite) return;
+        const isOpen = newAnimForm.style.display !== "none";
+        if (isOpen) {
+          newAnimForm.style.display = "none";
+          return;
+        }
+        newAnimNameInput.value = "";
+        newAnimFpsInput.value = frames.length > 1 ? String(fps) : "0";
+        newAnimSetDefaultInput.checked = false;
+        showNewAnimError("");
+        newAnimForm.style.display = "flex";
+        newAnimNameInput.focus();
+      };
+
+      cancelNewAnimBtn.onclick = () => {
+        newAnimForm.style.display = "none";
+      };
+
+      createNewAnimBtn.onclick = () => {
+        const sprite = getSelectedSprite();
+        if (!sprite) return;
+        const animName = newAnimNameInput.value.trim();
+        const animFps = Math.max(0, parseInt(newAnimFpsInput.value, 10) || 0);
+        const source = newAnimSourceInput.value;
+
+        if (!/^[a-zA-Z0-9_]+$/.test(animName)) {
+          showNewAnimError("Имя анимации: только латиница, цифры и _.");
+          return;
+        }
+        if (!sprite.animations || typeof sprite.animations !== "object") {
+          sprite.animations = {};
+        }
+        if (sprite.animations[animName]) {
+          showNewAnimError("Анимация «" + animName + "» уже есть у этого спрайта.");
+          return;
+        }
+
+        let newFrames;
+        if (source === "editor") {
+          newFrames = serializeEditorFramesForSprite(sprite);
+        } else if (source === "clone") {
+          const defKey = sprite.animations[sprite.defaultAnimation]
+            ? sprite.defaultAnimation
+            : Object.keys(sprite.animations)[0];
+          const srcAnim = defKey ? sprite.animations[defKey] : null;
+          if (srcAnim && Array.isArray(srcAnim.frames) && srcAnim.frames.length > 0) {
+            newFrames = srcAnim.frames.map(f => [...f]);
+          } else {
+            newFrames = [Array.from({ length: height }, () => ".".repeat(width))];
+          }
+        } else {
+          const refFrame = getSpritePreviewFrame(sprite);
+          const fh = Array.isArray(refFrame) && refFrame.length > 0 ? refFrame.length : height;
+          const fw = (Array.isArray(refFrame) && typeof refFrame[0] === "string" && refFrame[0].length > 0)
+            ? refFrame[0].length
+            : width;
+          newFrames = [Array.from({ length: fh }, () => ".".repeat(fw))];
+        }
+
+        sprite.animations[animName] = {
+          fps: newFrames.length <= 1 ? animFps : (animFps > 0 ? animFps : 8),
+          frames: newFrames
+        };
+
+        if (newAnimSetDefaultInput.checked || !sprite.defaultAnimation) {
+          sprite.defaultAnimation = animName;
+        }
+
+        newAnimForm.style.display = "none";
+        markSpritesDirty(true);
+        renderSpritesPreview();
+        loadAnimationIntoEditor(sprite, animName, 0);
+      };
+
+      applyAnimBtn.onclick = applyEditorToActiveAnimation;
+      saveSpritesJsonBtn.onclick = saveSpritesJsonToDisk;
       reloadSpritesBtn.onclick = () => loadSpritesFromUrl();
-      openSpritesFileBtn.onclick = () => spritesFileInput.click();
+
+      openSpritesFileBtn.onclick = async () => {
+        if (typeof window.showOpenFilePicker === "function") {
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              types: [
+                {
+                  description: "JSON (sprites.json)",
+                  accept: { "application/json": [".json"] }
+                }
+              ]
+            });
+            const file = await handle.getFile();
+            const text = await file.text();
+            const parsed = JSON.parse(text);
+            spritesFileHandle = handle;
+            applySpritesCatalog(parsed);
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            setSpritesStatus("Ошибка чтения JSON: " + err.message, true);
+            return;
+          }
+        }
+        spritesFileInput.click();
+      };
+
       spritesFileInput.onchange = e => {
         const file = e.target.files[0];
         if (!file) return;
@@ -1858,6 +2567,7 @@
         reader.onload = ev => {
           try {
             const parsed = JSON.parse(ev.target.result);
+            spritesFileHandle = null;
             applySpritesCatalog(parsed);
           } catch (err) {
             setSpritesStatus("Ошибка чтения JSON: " + err.message, true);
