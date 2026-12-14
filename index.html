@@ -172,7 +172,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 31</h1>
+  <h1>Google Dino — Шаг 32</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -485,8 +485,8 @@
             duration: Math.max(5, Number(data.duration) || gameTime),
             baseSpeed: Math.max(100, Number(data.baseSpeed) || BASE_SPEED),
             events: sortedEvents,
-            groundEvents: sortedEvents.filter(ev => ev.type === 'cactus'),
-            movingEvents: sortedEvents.filter(ev => ev.type !== 'cactus')
+            groundEvents: sortedEvents.filter(ev => ev.type === 'cactus' || ev.type === 'rock'),
+            movingEvents: sortedEvents.filter(ev => ev.type !== 'cactus' && ev.type !== 'rock')
           };
 
           updateLevelBadge();
@@ -511,7 +511,7 @@
     // 8. Препятствия (кактусы), декоративные камни, частицы пыли, всплывающий текст и таймер спавна
     let obstacles = [];      // Список всех препятствий на экране
     let spawnTimer = 1.0;    // Сколько секунд осталось до появления следующего препятствия
-    const rocks = [];        // Список декоративных камней на земле
+    let rocks = [];          // Список декоративных камней из уровня (без столкновений)
     let particles = [];      // Список частиц пыли из-под ног
     let floatingTexts = [];  // Список всплывающих надписей (например, «+20»)
 
@@ -681,6 +681,7 @@
       levelGroundElapsed = 0;
       gameSpeed = getCurrentBaseSpeed();
       obstacles = [];
+      rocks = [];
       particles = [];
       floatingTexts = [];
       spawnTimer = 1.0;
@@ -695,15 +696,23 @@
       dino.animFrame = 0;
     }
 
-    // Создаёт препятствие по описанию события из загруженного JSON-уровня
+    // Определяет, есть ли столкновение со спрайтом: сначала смотрим уровень (ev.collidable), потом sprites.json, потом fallback
+    function resolveCollidable(ev, spriteEntry, fallback) {
+      if (ev && typeof ev.collidable === 'boolean') return ev.collidable;
+      if (spriteEntry && typeof spriteEntry.collidable === 'boolean') return spriteEntry.collidable;
+      return fallback;
+    }
+
+    // Создаёт препятствие или декор по описанию события из загруженного JSON-уровня
     function spawnFromLevelEvent(ev) {
       if (ev.type === 'cactus') {
         const byId = ev.spriteId && SPRITES_BY_ID[ev.spriteId];
         const byIdAnim = byId && byId.animations[byId.defaultAnimation || 'idle'];
         const index = Number(ev.spriteIndex) || 0;
         const sprite = (byIdAnim && byIdAnim.frames[0]) || CACTUS_SPRITES[index] || CACTUS_SPRITES[0];
-        const width = sprite[0].length * PIXEL_SIZE;
-        const height = sprite.length * PIXEL_SIZE;
+        const pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (byId && byId.pixelSize) || PIXEL_SIZE;
+        const width = sprite[0].length * pixelSize;
+        const height = sprite.length * pixelSize;
 
         obstacles.push({
           type: 'cactus',
@@ -711,11 +720,41 @@
           y: GROUND_Y - height,
           width: width,
           height: height,
+          pixelSize: pixelSize,
           sprite: sprite,
+          collidable: resolveCollidable(ev, byId, true),
           speedMultiplier: 1,
           color: ev.color || (byId && byId.color) || '#15803d'
         });
+      } else if (ev.type === 'rock') {
+        const byId = ev.spriteId && SPRITES_BY_ID[ev.spriteId];
+        const byIdAnim = byId && byId.animations[byId.defaultAnimation || 'idle'];
+        const index = Number(ev.spriteIndex) || 0;
+        const sprite = (byIdAnim && byIdAnim.frames[0]) || ROCK_SPRITES[index] || ROCK_SPRITES[0];
+        if (!sprite) return;
+        const pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (byId && byId.pixelSize) || 2;
+        const width = sprite[0].length * pixelSize;
+        const height = sprite.length * pixelSize;
+        const collidable = resolveCollidable(ev, byId, false);
+        const rockObj = {
+          type: 'rock',
+          x: canvas.width + 20,
+          y: GROUND_Y - height,
+          width: width,
+          height: height,
+          pixelSize: pixelSize,
+          sprite: sprite,
+          collidable: collidable,
+          color: ev.color || (byId && byId.color) || GROUND_COLOR
+        };
+
+        if (collidable) {
+          obstacles.push(rockObj);
+        } else {
+          rocks.push(rockObj);
+        }
       } else if (ev.type === 'ptero') {
+        const pteroEntry = (ev.spriteId && SPRITES_BY_ID[ev.spriteId]) || SPRITES_BY_ID.ptero;
         const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
         const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
         const altitude = Number.isFinite(Number(ev.altitude)) ? Number(ev.altitude) : 22;
@@ -733,10 +772,12 @@
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,
+          collidable: resolveCollidable(ev, pteroEntry, true),
           speedMultiplier: 1.1,
           color: ev.color || (altitude === 22 ? '#27ae60' : '#475569')
         });
       } else if (ev.type === 'rhino') {
+        const rhinoEntry = (ev.spriteId && SPRITES_BY_ID[ev.spriteId]) || SPRITES_BY_ID.rhino;
         const pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : PIXEL_SIZE;
         const width = RHINO_SPRITES[0][0].length * pixelSize;
         const height = RHINO_SPRITES[0].length * pixelSize;
@@ -756,6 +797,7 @@
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,
+          collidable: resolveCollidable(ev, rhinoEntry, true),
           color: ev.color || '#9ca3af'
         });
       }
@@ -1139,7 +1181,7 @@
           }
         }
 
-        if (!ignoreCollisions && isColliding(dino, obstacle)) {
+        if (!ignoreCollisions && obstacle.collidable !== false && isColliding(dino, obstacle)) {
           isGameOver = true;
           dino.isBraking = false;
           setDashing(false);
@@ -1226,13 +1268,11 @@
         }
       }
 
-      // Двигаем камни вместе с землёй и пересоздаём уехавшие за левый край
-      for (let i = 0; i < rocks.length; i++) {
-        rocks[i].x -= worldSpeed * dt;
-        if (rocks[i].x + rocks[i].width < 0) {
-          rocks[i] = createRock(canvas.width + 10 + Math.random() * 120, rocks[i]);
-        }
+      // Двигаем камни из уровня вместе с землёй и удаляем уехавшие за левый край
+      for (const rock of rocks) {
+        rock.x -= worldSpeed * dt;
       }
+      rocks = rocks.filter(rock => rock.x + rock.width > 0);
 
       // Обновляем частицы пыли и удаляем те, чьё время жизни вышло
       for (const p of particles) {
@@ -1298,7 +1338,7 @@
           drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize, obstacle.color);
           ctx.restore();
         } else {
-          drawSprite(sprite, obstacle.x, obstacle.y, PIXEL_SIZE, obstacle.color);
+          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize || PIXEL_SIZE, obstacle.color);
         }
       }
     }
@@ -1574,10 +1614,8 @@
         createCloud(440, 2)
       );
 
-      rocks.length = 0;
-      for (let i = 0; i < 8; i++) {
-        rocks.push(createRock(i * 105 + Math.floor(Math.random() * 40)));
-      }
+      // Камни больше не генерируются случайно — они расставляются вручную в editor.html
+      rocks = [];
 
       spritesLoaded = true;
       loadSpritesBtn.hidden = true;

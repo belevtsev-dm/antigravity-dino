@@ -9,6 +9,7 @@
       "category": "dino",
       "color": "#27ae60",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -143,6 +144,7 @@
       "category": "cactus",
       "color": "#15803d",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -168,6 +170,7 @@
       "category": "cactus",
       "color": "#15803d",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -194,6 +197,7 @@
       "category": "cactus",
       "color": "#15803d",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -220,6 +224,7 @@
       "category": "cactus",
       "color": "#15803d",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -246,6 +251,7 @@
       "category": "rhino",
       "color": "#9ca3af",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "run",
       "animations": {
         "run": {
@@ -287,6 +293,7 @@
       "category": "ptero",
       "color": "#475569",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "fly",
       "animations": {
         "fly": {
@@ -322,6 +329,7 @@
       "category": "cloud",
       "color": "#cbd5e1",
       "pixelSize": 4,
+      "collidable": false,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -344,6 +352,7 @@
       "category": "rock",
       "color": "#535353",
       "pixelSize": 2,
+      "collidable": false,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -362,6 +371,7 @@
       "category": "rock",
       "color": "#535353",
       "pixelSize": 2,
+      "collidable": false,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -381,6 +391,7 @@
       "category": "rock",
       "color": "#535353",
       "pixelSize": 2,
+      "collidable": false,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {

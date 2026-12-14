@@ -21,6 +21,7 @@
       "category": "dino",
       "color": "#27ae60",
       "pixelSize": 3,
+      "collidable": true,
       "defaultAnimation": "idle",
       "animations": {
         "idle": {
@@ -59,6 +60,7 @@
 | `category` | `string` | Роль в игре: `"dino"`, `"cactus"`, `"ptero"`, `"rhino"`, `"cloud"`, `"rock"`. |
 | `color` | `string` | Основной цвет спрайта по умолчанию в формате `#rrggbb` (уровень в `level.json` может его переопределить). |
 | `pixelSize` | `number` | Размер одного пикселя по умолчанию (например, `3` или `2.5`). |
+| `collidable` | `boolean` | Есть ли столкновение с этим спрайтом (`true` — динозавр сталкивается с ним, `false` — декоративный объект без столкновений, например тучи и камни). Уровень в `level.json` может переопределить это поле для конкретного экземпляра. |
 | `defaultAnimation` | `string` | Ключ анимации из `animations`, который используется по умолчанию (и для превью `animations[defaultAnimation].frames[0]`). |
 | `animations` | `Object` | Словарь состояний/анимаций объекта. Ключ — имя анимации (`"idle"`, `"run"`, `"dash"`, `"fly"` и т.д.). |
 
