@@ -172,7 +172,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 29</h1>
+  <h1>Google Dino — Шаг 30</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -195,6 +195,8 @@
     <input id="levelFileInput" type="file" accept=".json,application/json" hidden>
     <button id="resetLevelBtn" class="action-btn" type="button" hidden>Случайный режим</button>
     <span id="levelBadge" class="level-badge">Режим: случайный</span>
+    <button id="loadSpritesBtn" class="action-btn" type="button" hidden>Выбрать sprites.json</button>
+    <input id="spritesFileInput" type="file" accept=".json,application/json" hidden>
   </div>
 
   <script>
@@ -229,254 +231,15 @@
     const RHINO_ANIM_FPS = 8;         // Частота кадров анимации бега носорога (8 fps)
     const RHINO_JUMP_BONUS = 30;      // Бонусные очки за перепрыгивание носорога
 
-    // 3. Пиксельные спрайты динозавра (11×12 пикселей = 44×48 px)
+    // 3. Пиксельные спрайты игры — загружаются при старте из ./sprites/sprites.json
     // Символ '#' — закрашенный пиксель, '.' — пустое место
-    const DINO_SPRITES = {
-      idle: [
-        '......###..',
-        '.....#####.',
-        '....##.#.#.',
-        '....######.',
-        '....##..#..',
-        '.#.######.#',
-        '...#####...',
-        '#.#######..',
-        '#########..',
-        '.########..',
-        '..######...',
-        '...#...#...',
-        '...##..##..'
-      ],
-      run1: [
-        '......###..',
-        '.....#####.',
-        '....##.#.#.',
-        '....######.',
-        '....##..#..',
-        '..#######.#',
-        '...#####...',
-        '#.#######..',
-        '#########..',
-        '.########..',
-        '..######...',
-        '...#.......',
-        '...##......'
-      ],
-      run2: [
-        '......###..',
-        '.....#####.',
-        '....##.#.#.',
-        '....######.',
-        '....##..#..',
-        '.#.######..',
-        '...#####...',
-        '#.#######..',
-        '#########..',
-        '.########..',
-        '..######...',
-        '.......#...',
-        '.......##..'
-      ],
-      dead: [
-        '......###..',
-        '.....#####.',
-        '....######.',
-        '....######.',
-        '....#####..',
-        '#.#######.#',
-        '...#####...',
-        '#.#######..',
-        '#########..',
-        '.########..',
-        '..######...',
-        '...#...#...',
-        '...##..##..'
-      ],
-      dash1: [
-        '.........###.',
-        '........#####',
-        '.......##.#.#',
-        '.....########',
-        '....#####..#.',
-        '#..########..',
-        '#########....',
-        '.########.#..',
-        '..######.....',
-        '..#..........',
-        '..##.........'
-      ],
-      dash2: [
-        '.........###.',
-        '........#####',
-        '....#..##.#.#',
-        '.....########',
-        '....#####..#.',
-        '#..########..',
-        '#########....',
-        '.########....',
-        '..######.....',
-        '.......#.....',
-        '.......##....'
-      ],
-      dash_idle: [
-        '.........###.',
-        '........#####',
-        '....#..##.#.#',
-        '.....########',
-        '....#####..#.',
-        '#..########..',
-        '#########....',
-        '.########.#..',
-        '..######.....',
-        '...#...#.....',
-        '...##..##....'
-      ]
-      // duck1: [
-      //   '.........####..',
-      //   '........######.',
-      //   '#.....####.#.#.',
-      //   '##..##########.',
-      //   '###########....',
-      //   '.########.#....',
-      //   '...#...........',
-      //   '...##..........'
-      // ],
-      // duck2: [
-      //   '.........####..',
-      //   '.....#..######.',
-      //   '#.....####.#.#.',
-      //   '##..##########.',
-      //   '###########....',
-      //   '.########......',
-      //   '.......#.......',
-      //   '.......##......'
-      // ],
-      // duck_idle: [
-      //   '.........####..',
-      //   '.....#..######.',
-      //   '#.....####.#.#.',
-      //   '##..##########.',
-      //   '###########....',
-      //   '.########.#....',
-      //   '...#...#.......',
-      //   '...##..##......'
-      // ]
-    };
-
-    //  '..........###....',
-    //   '........#####...',
-    //   '.......##.#.#...',
-    //   '.......######...',
-    //   '.......##..#....',
-    //   '.....#######.#..',
-    //   '.... #####......',
-    //   '#.#######.......',
-    //   '#########.......',
-    //   '.########.......',
-    //   '..######........',
-    //   '...#............',
-    //   '...##...........'
-
-
-    //  '..........###....',
-    //   '........#####...',
-    //   '.......##.#.#...',
-    //   '.......######...',
-    //   '.......##..#....',
-    //   '...#.######..,..',
-    //   '.... #####......',
-    //   '#.#######.......',
-    //   '#########.......',
-    //   '.########.......',
-    //   '..######........',
-    //   '.......#........',
-    //   '.......##.......'
-
-    // 4. Пиксельные спрайты кактусов (3 разных вида)
-    const CACTUS_SPRITES = [
-      // Маленький кактус (7×9 = 28×36 px)
-      [
-        "...##.......",
-        "...##.#.....",
-        ".#.##.#.....",
-        ".#.####.##..",
-        ".####...##.#",
-        "...##...####",
-        "...##...##..",
-        "...##...##.."
-      ],
-      // Высокий кактус (7×12 = 28×48 px)
-      [
-        "...##...",
-        "...##.#.",
-        ".#.##.#.",
-        ".#.####.",
-        ".####...",
-        "...##...",
-        "...##...",
-        "...##...",
-        "...##..."
-      ],
-      // Двойной кактус (11×10 = 44×40 px)
-      [
-        "..........##...",
-        "..........##...",
-        "..........##.#.",
-        "..##....#.##.#.",
-        "..##.#..#.####.",
-        "#.####..####...",
-        "####......##...",
-        "..##......##...",
-        "..##......##..."
-      ],
-      // Tree
-      [
-        ".....#.....",
-        ".....#.#...",
-        ".....##....",
-        "..#..#.....",
-        "...#.#.....",
-        "....##..#..",
-        ".....#.#...",
-        ".....##....",
-        ".....#....."
-      ]
-      // [
-      //   "..#..",
-      //   ".#.#.",
-      //   "..#..",
-      //   "..#..",
-      //   "..#.."
-      // ]
-    ];
-    const RHINO_SPRITES = [ // 12 fps, 10 fps
-      [
-        "...................",
-        "....#.#............",
-        "....###..######....",
-        "#..#############...",
-        "#################..",
-        "#####.############.",
-        ".#################.",
-        ".#################.",
-        "..####.###########.",
-        ".......###########.",
-        ".......##.......##."
-      ],
-      [
-        "....#.#............",
-        "....###..######....",
-        "#..#############...",
-        "#################..",
-        "#####.############.",
-        ".#################.",
-        ".#################.",
-        "..####.###########.",
-        ".......##########..",
-        "........###..###...",
-        ".........##..##...."
-      ]
-    ];
+    let DINO_SPRITES = null;
+    let CACTUS_SPRITES = [];
+    let RHINO_SPRITES = [];
+    let PTERO_SPRITES = [];
+    let CLOUD_SPRITE = [];
+    let ROCK_SPRITES = [];
+    let spritesLoaded = false;
 
     // 3 носорога выходят стайкой: быстрый маленький обгоняет большого, а медленный маленький отстаёт позади
     const RHINO_TYPES = [
@@ -485,46 +248,11 @@
       { pixelSize: 2.5, color: '#4b5563', runSpeed: Math.max(20, RHINO_RUN_SPEED - 45), animFps: RHINO_ANIM_FPS - 2, spawnOffsetX: 175 }  // Медленный маленький (отстаёт позади)
     ];
 
-    // 4.5. Пиксельные спрайты птеродактиля (2 кадра взмаха крыльев, летит влево)
-    const PTERO_SPRITES = [
-      // Крылья вверх
-      [
-        '........##..',
-        '.......###..',
-        '....#.####..',
-        '..###.##....',
-        '#####.####..',
-        '...#########',
-        '.....#####..',
-        '............'
-      ],
-      // Крылья вниз
-      [
-        '............',
-        '............',
-        '....#.......',
-        '..###.......',
-        '#####.####..',
-        '...#########',
-        '....######..',
-        '.....###....'
-      ]
-    ];
-
     // 3 высоты полёта птеродактиля над землёй:
     // 4 — низкий (перепрыгнуть), 22 — средний (пригнуться!), 48 — высокий (пробежать под ним)
     const PTERO_ALTITUDES = [4, 22, 48];
 
-    // 5. Пиксельный спрайт тучи и 3 слоя по размеру/оттенку (многослойный параллакс)
-    const CLOUD_SPRITE = [
-      '....#####....',
-      '..#########..',
-      '.###########.',
-      '#############',
-      '.###########.'
-    ];
-
-    // 3 размера туч: чем туча «дальше», тем она меньше, светлее и медленнее
+    // 5. 3 размера туч: чем туча «дальше», тем она меньше, светлее и медленнее
     const CLOUD_TYPES = [
       { pixelSize: 3, color: '#e5e7eb', minSpeed: 22, maxSpeed: 32 }, // Маленькая, светлая (дальняя)
       { pixelSize: 4, color: '#cbd5e1', minSpeed: 38, maxSpeed: 52 }, // Средняя
@@ -544,37 +272,12 @@
       };
     }
 
-    // Размещаем тучи от дальних (светлых) к ближним (тёмным), чтобы ближние проплывали поверх дальних
-    const clouds = [
-      createCloud(100, 0),
-      createCloud(520, 0),
-      createCloud(290, 1),
-      createCloud(700, 1),
-      createCloud(440, 2)
-    ];
+    // Список туч (заполняется сразу после загрузки sprites/sprites.json)
+    const clouds = [];
 
     // 6. Декоративные камни на земле (в цвет линии земли, с минимальным зазором)
     const GROUND_COLOR = '#535353'; // Единый цвет линии земли и камней
     const MIN_ROCK_GAP = 30;        // Минимальное расстояние (px) между камнями и кактусами
-
-    const ROCK_SPRITES = [
-      // Плоский камешек
-      [
-        '.##.'
-      ],
-      // Камень 2
-      [
-        '.###.',
-        '#...#'
-      ],
-      // Камень 3
-      [
-        '..####..',
-        '.#....#.',
-        '#......#'
-      ]
-    ];
-
     const ROCK_SIZES = [1.5, 2, 2.5, 3, 3.5]; // 5 размеров пикселя камня
 
     // 7. Состояние игры, время, очки и параметры движения мира
@@ -896,22 +599,17 @@
       };
     }
 
-    // На старте разбрасываем 8 камней вдоль земли с гарантированным зазором
-    for (let i = 0; i < 8; i++) {
-      rocks.push(createRock(i * 105 + Math.floor(Math.random() * 40)));
-    }
-
-    // 9. Объект динозавра с размерами (стоя и в приседе), физикой прыжка и анимацией бега
+    // 9. Объект динозавра (размеры standWidth/dashWidth/y вычисляются сразу после загрузки sprites/sprites.json)
     const dino = {
       baseX: 90,         // Точка A (базовая позиция динозавра)
       x: 90,             // Текущая координата X (плавно смещается к точке B при ускорении)
-      standWidth: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
-      standHeight: DINO_SPRITES.idle.length * PIXEL_SIZE,
-      dashWidth: DINO_SPRITES.dash1[0].length * PIXEL_SIZE,
-      dashHeight: DINO_SPRITES.dash1.length * PIXEL_SIZE,
-      width: DINO_SPRITES.idle[0].length * PIXEL_SIZE,
-      height: DINO_SPRITES.idle.length * PIXEL_SIZE,
-      y: GROUND_Y - DINO_SPRITES.idle.length * PIXEL_SIZE,
+      standWidth: 0,
+      standHeight: 0,
+      dashWidth: 0,
+      dashHeight: 0,
+      width: 0,
+      height: 0,
+      y: GROUND_Y,
       vy: 0,             // Текущая вертикальная скорость (пикселей в секунду)
       isOnGround: true,  // Стоит ли динозавр на земле
       isDashing: false,  // Бежит ли динозавр в рывке / приседе
@@ -1154,6 +852,7 @@
 
     // Первый запуск игры и мгновенная активация звука
     function startGame() {
+      if (!spritesLoaded) return;
       isStarted = true;
       initAudio();
     }
@@ -1168,7 +867,7 @@
 
     // Общее действие игрока: старт -> прыжок -> рестарт
     function handleAction() {
-      if (isPaused) {
+      if (!spritesLoaded || isPaused) {
         return;
       }
       if (!isStarted) {
@@ -1785,8 +1484,110 @@
       requestAnimationFrame(gameLoop);
     }
 
-    // Запускаем игровой цикл через requestAnimationFrame, чтобы сразу получить timestamp
-    requestAnimationFrame(gameLoop);
+    // 10. Загрузка всех спрайтов из ./sprites/sprites.json и запуск игры
+    const loadSpritesBtn = document.getElementById('loadSpritesBtn');
+    const spritesFileInput = document.getElementById('spritesFileInput');
+    let loopStarted = false;
+
+    function drawLoadingMessage(line1, line2 = '') {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#4b5563';
+      ctx.font = '600 16px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(line1, canvas.width / 2, canvas.height / 2 - (line2 ? 10 : 0));
+      if (line2) {
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '14px system-ui, sans-serif';
+        ctx.fillText(line2, canvas.width / 2, canvas.height / 2 + 16);
+      }
+    }
+
+    // Применяет загруженные спрайты, рассчитывает размеры динозавра, создаёт тучи и камни
+    function applySprites(data) {
+      if (!data || !data.dino || !data.cactus || !data.rhino || !data.ptero || !data.cloud || !data.rocks) {
+        throw new Error('В sprites.json не хватает обязательных разделов');
+      }
+
+      DINO_SPRITES = data.dino;
+      CACTUS_SPRITES = data.cactus;
+      RHINO_SPRITES = data.rhino;
+      PTERO_SPRITES = data.ptero;
+      CLOUD_SPRITE = data.cloud;
+      ROCK_SPRITES = data.rocks;
+
+      dino.standWidth = DINO_SPRITES.idle[0].length * PIXEL_SIZE;
+      dino.standHeight = DINO_SPRITES.idle.length * PIXEL_SIZE;
+      dino.dashWidth = DINO_SPRITES.dash1[0].length * PIXEL_SIZE;
+      dino.dashHeight = DINO_SPRITES.dash1.length * PIXEL_SIZE;
+      dino.width = dino.standWidth;
+      dino.height = dino.standHeight;
+      dino.y = GROUND_Y - dino.height;
+
+      clouds.length = 0;
+      clouds.push(
+        createCloud(100, 0),
+        createCloud(520, 0),
+        createCloud(290, 1),
+        createCloud(700, 1),
+        createCloud(440, 2)
+      );
+
+      rocks.length = 0;
+      for (let i = 0; i < 8; i++) {
+        rocks.push(createRock(i * 105 + Math.floor(Math.random() * 40)));
+      }
+
+      spritesLoaded = true;
+      loadSpritesBtn.hidden = true;
+
+      if (!loopStarted) {
+        loopStarted = true;
+        requestAnimationFrame(gameLoop);
+      }
+    }
+
+    // Запасной ручной выбор sprites.json (если index.html открыт напрямую через file:// без локального сервера)
+    loadSpritesBtn.addEventListener('click', () => {
+      loadSpritesBtn.blur();
+      spritesFileInput.value = '';
+      spritesFileInput.click();
+    });
+
+    spritesFileInput.addEventListener('change', (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          applySprites(JSON.parse(reader.result));
+        } catch (err) {
+          drawLoadingMessage('Ошибка чтения sprites.json', err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // Автоматически загружаем ./sprites/sprites.json при открытии страницы
+    async function loadSpritesAndStart() {
+      drawLoadingMessage('Загрузка спрайтов из sprites/sprites.json...');
+      try {
+        const response = await fetch('./sprites/sprites.json', { cache: 'no-store' });
+        if (!response.ok) {
+          throw new Error('HTTP ' + response.status);
+        }
+        const data = await response.json();
+        applySprites(data);
+      } catch (err) {
+        drawLoadingMessage(
+          'Не удалось автоматически загрузить sprites/sprites.json',
+          'Запустите локальный сервер (Live Server / http.server) или нажмите «Выбрать sprites.json» ниже'
+        );
+        loadSpritesBtn.hidden = false;
+      }
+    }
+
+    loadSpritesAndStart();
   </script>
 </body>
 
