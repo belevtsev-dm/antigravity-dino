@@ -322,6 +322,86 @@
       padding: 4px 8px;
       font-size: 13px;
     }
+
+    .workspace-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .sprites-status {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+    }
+
+    .sprites-status.error {
+      color: #b91c1c;
+      background: var(--danger-bg);
+      border-color: #fecaca;
+    }
+
+    .sprites-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+      gap: 10px;
+    }
+
+    .sprite-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+    }
+
+    .sprite-card:hover {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    .sprite-thumb {
+      width: 100%;
+      min-height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      overflow: hidden;
+    }
+
+    .sprite-thumb canvas {
+      image-rendering: pixelated;
+      display: block;
+    }
+
+    .sprite-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      text-align: center;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+
+    .sprite-meta {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.2;
+    }
   </style>
 </head>
 
@@ -435,18 +515,36 @@
 
     <!-- Рабочая область -->
     <div class="workspace">
-      <!-- Левая колонка: Сетка для рисования -->
-      <div class="card">
-        <div class="panel-title">
-          <span>Сетка для рисования (<strong id="activeFrameTitle">Кадр 1</strong>)</span>
-          <span class="badge" id="dimBadge">21 × 13</span>
+      <!-- Левая колонка: Сетка для рисования + Предпросмотр спрайтов -->
+      <div class="workspace-col">
+        <div class="card">
+          <div class="panel-title">
+            <span>Сетка для рисования (<strong id="activeFrameTitle">Кадр 1</strong>)</span>
+            <span class="badge" id="dimBadge">21 × 13</span>
+          </div>
+          <div class="canvas-box">
+            <canvas id="editorCanvas"></canvas>
+          </div>
+          <div class="editor-footer">
+            <span>ЛКМ / палец — активный цвет, ПКМ — стереть, 1/2/3 — кисть, Alt+Стрелки — сдвиг, Ctrl+Z — отмена</span>
+            <span id="pixelCount">Пикселей: 0</span>
+          </div>
         </div>
-        <div class="canvas-box">
-          <canvas id="editorCanvas"></canvas>
-        </div>
-        <div class="editor-footer">
-          <span>ЛКМ / палец — активный цвет, ПКМ — стереть, 1/2/3 — кисть, Alt+Стрелки — сдвиг, Ctrl+Z — отмена</span>
-          <span id="pixelCount">Пикселей: 0</span>
+
+        <div class="card">
+          <div class="panel-title">
+            <div class="row" style="gap:8px;">
+              <span>📦 Спрайты из <code>sprites/sprites.json</code></span>
+              <span class="badge" id="spritesCountBadge">0 шт.</span>
+            </div>
+            <div class="row" style="gap:6px;">
+              <input type="file" id="spritesFileInput" accept=".json,application/json" style="display:none;">
+              <button id="reloadSpritesBtn" title="Перезагрузить sprites/sprites.json">🔄 Обновить</button>
+              <button id="openSpritesFileBtn" title="Открыть sprites.json с диска">📂 Открыть JSON</button>
+            </div>
+          </div>
+          <div id="spritesStatus" class="sprites-status">Загрузка sprites/sprites.json...</div>
+          <div id="spritesPreviewGrid" class="sprites-preview-grid" style="display:none;"></div>
         </div>
       </div>
 
@@ -1154,8 +1252,182 @@
         }
       });
 
+      // === Загрузка и предпросмотр спрайтов из sprites/sprites.json (v2) ===
+      const SPRITES_URL = "sprites/sprites.json";
+      const SPRITE_PREVIEW_SCALE = 2;
+
+      const spritesCountBadge = document.getElementById("spritesCountBadge");
+      const spritesStatus = document.getElementById("spritesStatus");
+      const spritesPreviewGrid = document.getElementById("spritesPreviewGrid");
+      const spritesFileInput = document.getElementById("spritesFileInput");
+      const reloadSpritesBtn = document.getElementById("reloadSpritesBtn");
+      const openSpritesFileBtn = document.getElementById("openSpritesFileBtn");
+
+      let spritesCatalog = null;
+
+      function setSpritesStatus(message, isError = false) {
+        spritesStatus.textContent = message;
+        spritesStatus.classList.toggle("error", isError);
+        spritesStatus.style.display = message ? "block" : "none";
+      }
+
+      function getSpritePreviewFrame(sprite) {
+        if (!sprite || !sprite.animations || typeof sprite.animations !== "object") {
+          return null;
+        }
+        const animKeys = Object.keys(sprite.animations);
+        if (animKeys.length === 0) return null;
+        const animKey = sprite.animations[sprite.defaultAnimation]
+          ? sprite.defaultAnimation
+          : animKeys[0];
+        const anim = sprite.animations[animKey];
+        if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) {
+          return null;
+        }
+        return anim.frames[0];
+      }
+
+      function renderSpriteThumbCanvas(canvas, frame, sprite, scale) {
+        const h = Array.isArray(frame) ? frame.length : 0;
+        const w = h > 0 && typeof frame[0] === "string" ? frame[0].length : 0;
+        canvas.width = Math.max(1, w * scale);
+        canvas.height = Math.max(1, h * scale);
+        const sctx = canvas.getContext("2d");
+        sctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const baseColor = sprite.color || "#0f172a";
+        const palette = sprite.palette && typeof sprite.palette === "object" ? sprite.palette : null;
+
+        for (let y = 0; y < h; y++) {
+          const row = frame[y] || "";
+          for (let x = 0; x < w; x++) {
+            const ch = row[x] || ".";
+            if (ch === ".") continue;
+            if (palette && palette[ch]) {
+              sctx.fillStyle = palette[ch];
+            } else if (ch === "#") {
+              sctx.fillStyle = baseColor;
+            } else {
+              continue;
+            }
+            sctx.fillRect(x * scale, y * scale, scale, scale);
+          }
+        }
+      }
+
+      function renderSpritesPreview() {
+        spritesPreviewGrid.innerHTML = "";
+        const list = spritesCatalog && Array.isArray(spritesCatalog.sprites)
+          ? spritesCatalog.sprites
+          : [];
+
+        spritesCountBadge.textContent = list.length + " шт.";
+
+        if (list.length === 0) {
+          spritesPreviewGrid.style.display = "none";
+          setSpritesStatus("В файле sprites.json нет спрайтов.");
+          return;
+        }
+
+        setSpritesStatus("");
+        spritesPreviewGrid.style.display = "grid";
+
+        list.forEach(sprite => {
+          const card = document.createElement("div");
+          card.className = "sprite-card";
+          card.dataset.spriteId = sprite.id || "";
+
+          const frame = getSpritePreviewFrame(sprite);
+          const animKeys = sprite.animations ? Object.keys(sprite.animations) : [];
+          const h = frame ? frame.length : 0;
+          const w = h > 0 ? frame[0].length : 0;
+
+          card.title = [
+            "ID: " + (sprite.id || "—"),
+            "Категория: " + (sprite.category || "—"),
+            "Размер: " + w + "×" + h,
+            "Анимации: " + (animKeys.join(", ") || "—")
+          ].join("\n");
+
+          const thumb = document.createElement("div");
+          thumb.className = "sprite-thumb";
+          const canvas = document.createElement("canvas");
+          if (frame) {
+            renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE);
+          }
+          thumb.appendChild(canvas);
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "sprite-name";
+          nameEl.textContent = sprite.name || sprite.id || "Без имени";
+
+          const metaEl = document.createElement("div");
+          metaEl.className = "sprite-meta";
+          const animLabel = animKeys.length > 1 ? " · " + animKeys.length + " аним." : "";
+          metaEl.textContent = w + "×" + h + animLabel;
+
+          card.appendChild(thumb);
+          card.appendChild(nameEl);
+          card.appendChild(metaEl);
+          spritesPreviewGrid.appendChild(card);
+        });
+      }
+
+      function applySpritesCatalog(data) {
+        if (
+          !data ||
+          data.schema !== "antigravity-dino-sprites" ||
+          data.version !== 2 ||
+          !Array.isArray(data.sprites)
+        ) {
+          throw new Error("Ожидается формат antigravity-dino-sprites v2");
+        }
+        spritesCatalog = data;
+        renderSpritesPreview();
+      }
+
+      async function loadSpritesFromUrl() {
+        setSpritesStatus("Загрузка " + SPRITES_URL + "...");
+        try {
+          const resp = await fetch(SPRITES_URL, { cache: "no-store" });
+          if (!resp.ok) {
+            throw new Error("HTTP " + resp.status);
+          }
+          const data = await resp.json();
+          applySpritesCatalog(data);
+        } catch (err) {
+          spritesCatalog = null;
+          spritesCountBadge.textContent = "0 шт.";
+          spritesPreviewGrid.style.display = "none";
+          setSpritesStatus(
+            "Не удалось загрузить " + SPRITES_URL + " (" + err.message + "). " +
+            "Если страница открыта как файл, нажмите «Открыть JSON» и выберите sprites/sprites.json.",
+            true
+          );
+        }
+      }
+
+      reloadSpritesBtn.onclick = () => loadSpritesFromUrl();
+      openSpritesFileBtn.onclick = () => spritesFileInput.click();
+      spritesFileInput.onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            applySpritesCatalog(parsed);
+          } catch (err) {
+            setSpritesStatus("Ошибка чтения JSON: " + err.message, true);
+          }
+        };
+        reader.readAsText(file, "utf-8");
+        spritesFileInput.value = "";
+      };
+
       syncDimensionInputs();
       renderAll();
+      loadSpritesFromUrl();
       requestAnimationFrame(animLoop);
     })();
   </script>
