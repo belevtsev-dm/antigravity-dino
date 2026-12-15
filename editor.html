@@ -514,6 +514,34 @@
     }
 
     /* Карточка события на горизонтальной дорожке */
+    .timeline-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .timeline-toggle:hover {
+      background: var(--surface-soft);
+      border-color: #9ca3af;
+    }
+
+    .timeline-toggle input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
     .event-chip {
       position: absolute;
       display: flex;
@@ -530,6 +558,16 @@
       z-index: 2;
       white-space: nowrap;
       transition: box-shadow 0.1s, border-color 0.1s;
+    }
+
+    .event-chip.compact {
+      padding: 4px 7px;
+      min-width: 44px;
+      justify-content: center;
+    }
+
+    .event-chip.compact .event-chip-info {
+      display: none;
     }
 
     .event-chip.decor {
@@ -909,7 +947,10 @@
     <section class="timeline-column">
       <div class="timeline-tip">
         <span>Горизонтальный таймлайн: прокручивай влево-вправо (колёсико мыши тоже крутит горизонтально)</span>
-        <span>Левый край карточки = точное время появления</span>
+        <label class="timeline-toggle" title="Показывать на таймлайне только спрайты без подписей">
+          <input id="compactChipsToggle" type="checkbox">
+          <span>Только спрайты</span>
+        </label>
       </div>
 
       <div class="timeline-frame">
@@ -1254,6 +1295,7 @@
       duration: 60,
       baseSpeed: 300,
       pxPerSec: 90,
+      compactChips: false,
       selectedPresetKey: null,
       selectedEventId: null,
       nextId: 1,
@@ -1265,6 +1307,7 @@
     const levelDurationInput = document.getElementById('levelDuration');
     const levelBaseSpeedInput = document.getElementById('levelBaseSpeed');
     const zoomSelect = document.getElementById('zoomSelect');
+    const compactChipsToggle = document.getElementById('compactChipsToggle');
     const timelineScroll = document.getElementById('timelineScroll');
     const timelineCanvas = document.getElementById('timelineCanvas');
     const rulerRow = document.getElementById('rulerRow');
@@ -1525,21 +1568,25 @@
 
       const sorted = [...state.events].sort((a, b) => a.time - b.time);
 
+      const chipWidth = state.compactChips ? 52 : 150;
+
       for (const ev of sorted) {
         if (!laneMap[ev.type]) continue;
         const x = timeToX(ev.time);
         const rows = lastRowRight[ev.type];
         const rowIdx = x >= rows[0] ? 0 : (x >= rows[1] ? 1 : (rows[0] <= rows[1] ? 0 : 1));
-        rows[rowIdx] = x + 150;
+        rows[rowIdx] = x + chipWidth;
 
         const isCollidable = resolveEventCollidable(ev);
         const chip = document.createElement('div');
         chip.className = 'event-chip' +
+          (state.compactChips ? ' compact' : '') +
           (!isCollidable ? ' decor' : '') +
           (ev.id === state.selectedEventId ? ' selected' : '');
         chip.style.left = x + 'px';
         chip.style.top = (rowIdx === 0 ? 5 : 51) + 'px';
         chip.dataset.id = ev.id;
+        chip.title = ev.time.toFixed(1) + 's · ' + getEventTitle(ev) + ' (' + getEventMeta(ev) + ')';
 
         const spriteEntry = getEventSpriteEntry(ev);
         const preview = createSpriteCanvas(getPreviewFrame(spriteEntry), ev.color, 34, 22, spriteEntry && spriteEntry.palette);
@@ -2191,6 +2238,11 @@
 
     zoomSelect.addEventListener('change', (e) => {
       state.pxPerSec = Number(e.target.value);
+      renderTimeline();
+    });
+
+    compactChipsToggle.addEventListener('change', (e) => {
+      state.compactChips = e.target.checked;
       renderTimeline();
     });
 
