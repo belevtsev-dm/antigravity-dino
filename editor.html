@@ -323,9 +323,10 @@
       flex-direction: column;
       min-width: 0;
       min-height: 0;
+      overflow-y: auto;
       background: var(--bg);
-      padding: 16px;
-      gap: 10px;
+      padding: 14px 16px;
+      gap: 12px;
     }
 
     .timeline-tip {
@@ -335,6 +336,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
+      flex-shrink: 0;
     }
 
     .timeline-frame {
@@ -344,7 +346,60 @@
       border-radius: 10px;
       box-shadow: var(--shadow);
       overflow: hidden;
-      min-height: 0;
+      flex-shrink: 0;
+    }
+
+    /* Игровой предпросмотр под таймлайном */
+    .preview-frame {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .preview-header {
+      padding: 8px 14px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .preview-meta {
+      font-weight: 500;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .preview-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      position: relative;
+      background: #ffffff;
+    }
+
+    .preview-spacer {
+      height: 250px;
+      position: relative;
+    }
+
+    .preview-canvas {
+      position: sticky;
+      left: 0;
+      top: 0;
+      display: block;
+      height: 250px;
+      cursor: pointer;
     }
 
     /* Фиксированная левая колонка названий дорожек */
@@ -370,7 +425,7 @@
     }
 
     .track-sidebar-label {
-      height: 112px;
+      height: 100px;
       padding: 0 12px;
       display: flex;
       flex-direction: column;
@@ -417,7 +472,7 @@
 
     .lane-row {
       position: relative;
-      height: 112px;
+      height: 100px;
       border-bottom: 1px solid var(--border);
       cursor: crosshair;
     }
@@ -891,6 +946,19 @@
           </div>
         </div>
       </div>
+
+      <!-- Игровой канвас с горизонтальной прокруткой (взаимное расположение спрайтов 1:1) -->
+      <div class="preview-frame">
+        <div class="preview-header">
+          <span>Игровой предпросмотр</span>
+          <span id="previewMeta" class="preview-meta">масштаб 1:1 · 300 px/с · 60с</span>
+        </div>
+        <div id="previewScroll" class="preview-scroll">
+          <div id="previewSpacer" class="preview-spacer">
+            <canvas id="previewCanvas" class="preview-canvas" height="250"></canvas>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- 3. Правая панель: Инспектор выбранного спрайта -->
@@ -924,6 +992,7 @@
     const spriteStore = {
       loaded: false,
       byId: {},
+      dino: null,
       cactus: [],
       ptero: [],
       rhino: [],
@@ -1213,9 +1282,21 @@
     const spritesBanner = document.getElementById('spritesBanner');
     const spritesBannerText = document.getElementById('spritesBannerText');
     const spritesBannerBtn = document.getElementById('spritesBannerBtn');
+    const previewScroll = document.getElementById('previewScroll');
+    const previewSpacer = document.getElementById('previewSpacer');
+    const previewCanvas = document.getElementById('previewCanvas');
+    const previewMeta = document.getElementById('previewMeta');
+    const previewCtx = previewCanvas.getContext('2d');
 
     const LEFT_PAD = 28;
     const RIGHT_PAD = 180;
+
+    // Геометрия игрового предпросмотра (1:1 с index.html)
+    const PREVIEW_HEIGHT = 250;
+    const PREVIEW_GROUND_Y = 210;
+    const PREVIEW_DEFAULT_PIXEL = 3;
+    const PREVIEW_LEFT_PAD = 72;
+    const PREVIEW_RIGHT_PAD = 240;
 
     function roundTime(t) {
       return Math.round(t * 10) / 10;
@@ -1457,7 +1538,7 @@
           (!isCollidable ? ' decor' : '') +
           (ev.id === state.selectedEventId ? ' selected' : '');
         chip.style.left = x + 'px';
-        chip.style.top = (rowIdx === 0 ? 10 : 58) + 'px';
+        chip.style.top = (rowIdx === 0 ? 5 : 51) + 'px';
         chip.dataset.id = ev.id;
 
         const spriteEntry = getEventSpriteEntry(ev);
@@ -1513,6 +1594,7 @@
             const timeInput = document.getElementById('inspTime');
             if (timeInput) timeInput.value = ev.time.toFixed(1);
             updateJsonPreview();
+            renderGamePreview();
           }
 
           function onUp() {
@@ -1533,6 +1615,201 @@
       }
 
       updateStatsAndJson();
+      renderGamePreview();
+    }
+
+    // 5b. Игровой предпросмотр под таймлайном (масштаб 1:1 с index.html, горизонтальная прокрутка)
+    let visiblePreviewBoxes = [];
+
+    function drawPreviewSprite(ctx, sprite, x, y, pixelSize, color, palette = null) {
+      if (!sprite || !sprite.length || !sprite[0]) return;
+      for (let r = 0; r < sprite.length; r++) {
+        const row = sprite[r];
+        for (let col = 0; col < row.length; col++) {
+          const ch = row[col];
+          if (ch === '.' || ch === ' ') continue;
+          const fill = (palette && palette[ch]) ? palette[ch] : (ch === '#' ? color : null);
+          if (fill) {
+            ctx.fillStyle = fill;
+            ctx.fillRect(x + col * pixelSize, y + r * pixelSize, pixelSize, pixelSize);
+          }
+        }
+      }
+    }
+
+    function getEventPreviewBox(ev) {
+      const entry = getEventSpriteEntry(ev);
+      const sprite = getPreviewFrame(entry);
+      if (!sprite || !sprite.length || !sprite[0]) return null;
+
+      let pixelSize = PREVIEW_DEFAULT_PIXEL;
+      if (ev.type === 'rock') {
+        pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (entry && Number(entry.pixelSize)) || 2;
+      } else if (ev.type === 'rhino') {
+        pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (entry && Number(entry.pixelSize)) || PREVIEW_DEFAULT_PIXEL;
+      } else if (ev.type === 'cactus') {
+        pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (entry && Number(entry.pixelSize)) || PREVIEW_DEFAULT_PIXEL;
+      } else if (ev.type === 'ptero') {
+        pixelSize = (entry && Number(entry.pixelSize)) || PREVIEW_DEFAULT_PIXEL;
+      }
+
+      const width = sprite[0].length * pixelSize;
+      const height = sprite.length * pixelSize;
+      const worldX = PREVIEW_LEFT_PAD + ev.time * state.baseSpeed;
+      const y = ev.type === 'ptero'
+        ? PREVIEW_GROUND_Y - height - (Number(ev.altitude) || 0)
+        : PREVIEW_GROUND_Y - height;
+
+      return {
+        ev,
+        entry,
+        sprite,
+        pixelSize,
+        worldX,
+        y,
+        width,
+        height,
+        color: ev.color || (entry && entry.color) || '#15803d',
+        palette: (entry && entry.palette) || null,
+        collidable: resolveEventCollidable(ev)
+      };
+    }
+
+    function renderGamePreview() {
+      const viewW = Math.max(1, previewScroll.clientWidth || 800);
+      const totalWidth = Math.max(
+        viewW,
+        Math.ceil(PREVIEW_LEFT_PAD + state.duration * state.baseSpeed + PREVIEW_RIGHT_PAD)
+      );
+      previewSpacer.style.width = totalWidth + 'px';
+
+      if (previewCanvas.width !== viewW) {
+        previewCanvas.width = viewW;
+      }
+      if (previewCanvas.height !== PREVIEW_HEIGHT) {
+        previewCanvas.height = PREVIEW_HEIGHT;
+      }
+
+      previewMeta.textContent = 'масштаб 1:1 · ' + state.baseSpeed + ' px/с · ' + state.duration + 'с';
+
+      const scrollLeft = previewScroll.scrollLeft;
+      const ctx = previewCtx;
+      ctx.clearRect(0, 0, viewW, PREVIEW_HEIGHT);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, viewW, PREVIEW_HEIGHT);
+
+      // 1. Вертикальная сетка по секундам (только видимый диапазон)
+      const minSec = Math.max(0, Math.floor((scrollLeft - PREVIEW_LEFT_PAD) / state.baseSpeed));
+      const maxSec = Math.min(state.duration, Math.ceil((scrollLeft + viewW - PREVIEW_LEFT_PAD) / state.baseSpeed));
+      ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+
+      for (let sec = minSec; sec <= maxSec; sec++) {
+        const sx = Math.round(PREVIEW_LEFT_PAD + sec * state.baseSpeed - scrollLeft) + 0.5;
+        const isMajor = sec % 5 === 0;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, PREVIEW_GROUND_Y);
+        ctx.strokeStyle = isMajor ? '#e2e8f0' : '#f1f5f9';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = isMajor ? '#374151' : '#9ca3af';
+        ctx.fillText(sec + 's', sx, PREVIEW_GROUND_Y + 30);
+      }
+
+      // 2. Линия земли и штрихи (как в index.html)
+      ctx.beginPath();
+      ctx.moveTo(0, PREVIEW_GROUND_Y);
+      ctx.lineTo(viewW, PREVIEW_GROUND_Y);
+      ctx.strokeStyle = '#535353';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#9ca3af';
+      const firstDash = Math.floor(scrollLeft / 40) * 40;
+      for (let wx = firstDash; wx < scrollLeft + viewW + 40; wx += 40) {
+        const sx = wx - scrollLeft;
+        ctx.fillRect(sx, PREVIEW_GROUND_Y + 8, 12, 2);
+        ctx.fillRect(sx + 22, PREVIEW_GROUND_Y + 15, 6, 2);
+      }
+
+      // 3. Ориентир динозавра на старте (0s) для оценки масштаба и высоты
+      if (spriteStore.dino) {
+        const dinoSprite = getPreviewFrame(spriteStore.dino);
+        if (dinoSprite) {
+          const dinoPx = Number(spriteStore.dino.pixelSize) || PREVIEW_DEFAULT_PIXEL;
+          const dinoW = dinoSprite[0].length * dinoPx;
+          const dinoH = dinoSprite.length * dinoPx;
+          const dinoScreenX = PREVIEW_LEFT_PAD - dinoW - 14 - scrollLeft;
+          const dinoY = PREVIEW_GROUND_Y - dinoH;
+          if (dinoScreenX + dinoW >= 0 && dinoScreenX <= viewW) {
+            drawPreviewSprite(
+              ctx,
+              dinoSprite,
+              dinoScreenX,
+              dinoY,
+              dinoPx,
+              spriteStore.dino.color || '#27ae60',
+              spriteStore.dino.palette || null
+            );
+            ctx.fillStyle = '#6b7280';
+            ctx.font = '600 10px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Dino', dinoScreenX + dinoW / 2, dinoY - 5);
+          }
+        }
+      }
+
+      // 4. Спрайты уровня: сначала фон/декор (collidable === false), затем твёрдые препятствия
+      const visibleBoxes = [];
+      const sorted = [...state.events].sort((a, b) => a.time - b.time);
+      for (const ev of sorted) {
+        const box = getEventPreviewBox(ev);
+        if (!box) continue;
+        const sx = box.worldX - scrollLeft;
+        if (sx + box.width < -20 || sx > viewW + 20) continue;
+        visibleBoxes.push({ ...box, sx });
+      }
+
+      const drawOrder = [
+        ...visibleBoxes.filter(b => !b.collidable),
+        ...visibleBoxes.filter(b => b.collidable)
+      ];
+      visiblePreviewBoxes = drawOrder;
+
+      for (const b of drawOrder) {
+        if (b.ev.type === 'rhino') {
+          ctx.save();
+          ctx.shadowColor = b.color;
+          ctx.shadowBlur = 2;
+          drawPreviewSprite(ctx, b.sprite, b.sx, b.y, b.pixelSize, b.color, b.palette);
+          ctx.restore();
+        } else {
+          drawPreviewSprite(ctx, b.sprite, b.sx, b.y, b.pixelSize, b.color, b.palette);
+        }
+
+        if (b.ev.id === state.selectedEventId) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(39, 174, 96, 0.09)';
+          ctx.strokeStyle = '#27ae60';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(b.sx - 3, b.y - 3, b.width + 6, b.height + 6);
+          ctx.strokeRect(b.sx - 3, b.y - 3, b.width + 6, b.height + 6);
+
+          const label = b.ev.time.toFixed(1) + 's';
+          ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const tw = ctx.measureText(label).width + 8;
+          const bx = b.sx + b.width / 2 - tw / 2;
+          const by = Math.max(4, b.y - 20);
+          ctx.fillStyle = '#27ae60';
+          ctx.fillRect(bx, by, tw, 14);
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.fillText(label, bx + tw / 2, by + 10.5);
+          ctx.restore();
+        }
+      }
     }
 
     // 6. Отрисовка правого инспектора параметров
@@ -1847,6 +2124,34 @@
       }
     }, { passive: false });
 
+    // Прокрутка, колёсико и клик по игровому предпросмотру
+    previewScroll.addEventListener('scroll', renderGamePreview);
+
+    previewScroll.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        previewScroll.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    previewCanvas.addEventListener('click', (e) => {
+      const rect = previewCanvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+
+      for (let i = visiblePreviewBoxes.length - 1; i >= 0; i--) {
+        const b = visiblePreviewBoxes[i];
+        if (mx >= b.sx - 4 && mx <= b.sx + b.width + 4 && my >= b.y - 4 && my <= b.y + b.height + 4) {
+          state.selectedEventId = b.ev.id;
+          renderTimeline();
+          renderInspector();
+          return;
+        }
+      }
+    });
+
+    window.addEventListener('resize', renderGamePreview);
+
     // Удаление выбранного объекта клавишей Delete / Backspace
     document.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
@@ -1881,6 +2186,7 @@
       state.baseSpeed = val;
       e.target.value = val;
       updateJsonPreview();
+      renderGamePreview();
     });
 
     zoomSelect.addEventListener('change', (e) => {
@@ -1992,6 +2298,7 @@
         }
       }
 
+      const dino = data.sprites.find(s => s && s.category === 'dino' && getPreviewFrame(s)) || null;
       const cactus = data.sprites.filter(s => s && s.category === 'cactus' && getPreviewFrame(s));
       const ptero = data.sprites.filter(s => s && s.category === 'ptero' && getPreviewFrame(s));
       const rhino = data.sprites.filter(s => s && s.category === 'rhino' && getPreviewFrame(s));
@@ -2003,6 +2310,7 @@
 
       spriteStore.loaded = true;
       spriteStore.byId = byId;
+      spriteStore.dino = dino;
       spriteStore.cactus = cactus;
       spriteStore.ptero = ptero;
       spriteStore.rhino = rhino;
