@@ -1342,7 +1342,11 @@
     const PREVIEW_RIGHT_PAD = 240;
 
     function roundTime(t) {
-      return Math.round(t * 10) / 10;
+      return Math.round(t * 20) / 20;
+    }
+
+    function formatTime(t) {
+      return Number(t).toFixed(2);
     }
 
     function clampTime(t) {
@@ -1586,7 +1590,7 @@
         chip.style.left = x + 'px';
         chip.style.top = (rowIdx === 0 ? 5 : 51) + 'px';
         chip.dataset.id = ev.id;
-        chip.title = ev.time.toFixed(1) + 's · ' + getEventTitle(ev) + ' (' + getEventMeta(ev) + ')';
+        chip.title = formatTime(ev.time) + 's · ' + getEventTitle(ev) + ' (' + getEventMeta(ev) + ')';
 
         const spriteEntry = getEventSpriteEntry(ev);
         const preview = createSpriteCanvas(getPreviewFrame(spriteEntry), ev.color, 34, 22, spriteEntry && spriteEntry.palette);
@@ -1598,7 +1602,7 @@
         topRow.className = 'event-chip-top';
         const timeBadge = document.createElement('span');
         timeBadge.className = 'event-chip-time';
-        timeBadge.textContent = ev.time.toFixed(1) + 's';
+        timeBadge.textContent = formatTime(ev.time) + 's';
         const title = document.createElement('span');
         title.className = 'event-chip-title';
         title.textContent = getEventTitle(ev);
@@ -1636,10 +1640,10 @@
             if (activeChip) {
               activeChip.style.left = timeToX(ev.time) + 'px';
               const badge = activeChip.querySelector('.event-chip-time');
-              if (badge) badge.textContent = ev.time.toFixed(1) + 's';
+              if (badge) badge.textContent = formatTime(ev.time) + 's';
             }
             const timeInput = document.getElementById('inspTime');
-            if (timeInput) timeInput.value = ev.time.toFixed(1);
+            if (timeInput) timeInput.value = formatTime(ev.time);
             updateJsonPreview();
             renderGamePreview();
           }
@@ -1844,7 +1848,7 @@
           ctx.fillRect(b.sx - 3, b.y - 3, b.width + 6, b.height + 6);
           ctx.strokeRect(b.sx - 3, b.y - 3, b.width + 6, b.height + 6);
 
-          const label = b.ev.time.toFixed(1) + 's';
+          const label = formatTime(b.ev.time) + 's';
           ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
           const tw = ctx.measureText(label).width + 8;
           const bx = b.sx + b.width / 2 - tw / 2;
@@ -1936,7 +1940,7 @@
         <div class="inspector-section">
           <div class="field">
             <label for="inspTime">Время появления (сек)</label>
-            <input id="inspTime" type="number" min="0" max="${state.duration}" step="0.1" value="${ev.time.toFixed(1)}">
+            <input id="inspTime" type="number" min="0" max="${state.duration}" step="0.05" value="${formatTime(ev.time)}">
           </div>
 
           ${specificHtml}
@@ -2133,7 +2137,7 @@
         const t = xToTime(x);
         hoverGuide.style.display = 'block';
         hoverGuide.style.left = timeToX(t) + 'px';
-        hoverGuideBadge.textContent = t.toFixed(1) + 's';
+        hoverGuideBadge.textContent = formatTime(t) + 's';
       });
 
       lane.addEventListener('click', (e) => {
