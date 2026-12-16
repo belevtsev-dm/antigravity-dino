@@ -482,7 +482,7 @@
 
           loadedLevel = {
             name: typeof data.name === 'string' && data.name.trim() ? data.name.trim() : file.name.replace(/\.json$/i, ''),
-            duration: Math.max(5, Number(data.duration) || gameTime),
+            duration: Math.max(1, Number(data.duration) || gameTime),
             baseSpeed: Math.max(100, Number(data.baseSpeed) || BASE_SPEED),
             events: sortedEvents,
             groundEvents: sortedEvents.filter(ev => ev.type === 'cactus' || ev.type === 'rock'),
