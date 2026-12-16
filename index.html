@@ -172,7 +172,7 @@
 </head>
 
 <body>
-  <h1>Google Dino — Шаг 32</h1>
+  <h1>Google Dino — Шаг 33</h1>
   <div class="game-stage">
     <canvas id="gameCanvas" width="800" height="250"></canvas>
     <div class="mouse-controls">
@@ -285,8 +285,11 @@
     let isStarted = false;    // Флаг: нажал ли игрок старт
     let isPaused = false;     // Флаг: поставлена ли игра на паузу
     let isGameOver = false;   // Флаг: закончилась ли игра
-    let isTimeUp = false;     // Флаг: игра завершилась по истечении времени
-    let timeLeft = gameTime;  // Сколько секунд осталось до конца раунда
+    let isFinished = false;   // Флаг: динозавр добежал до финишного флага
+    let timeLeft = gameTime;  // Ориентир длительности раунда (для баланса случайных носорогов)
+    let finishFlag = null;    // Финишный флаг на экране (flag_finish)
+    let finishRemainingDist = 0; // Оставшееся расстояние (px) до появления флага у правого края экрана
+    let finishTotalDist = 1;     // Полная стартовая дистанция от динозавра до флага (для статус-бара)
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
     let groundOffset = 0;     // Текущее смещение узора земли
@@ -453,15 +456,64 @@
         return;
       }
       const baseSpeed = loadedLevel.baseSpeed;
-      levelPendingEvents = loadedLevel.events.map(ev => {
-        const ownSpeed = getEventOwnSpeed(ev);
-        const t = Math.max(0, Number(ev.time) || 0);
-        return {
-          ev,
-          ownSpeed,
-          remainingDist: t * (baseSpeed + ownSpeed)
-        };
-      });
+      levelPendingEvents = loadedLevel.events
+        .filter(ev => ev.spriteId !== 'flag_finish')
+        .map(ev => {
+          const ownSpeed = getEventOwnSpeed(ev);
+          const t = Math.max(0, Number(ev.time) || 0);
+          return {
+            ev,
+            ownSpeed,
+            remainingDist: t * (baseSpeed + ownSpeed)
+          };
+        });
+    }
+
+    // Сбрасывает финишный флаг в конец уровня (на последнюю секунду duration или в позицию ручного flag_finish)
+    function resetFinishFlag() {
+      finishFlag = null;
+      isFinished = false;
+      const duration = getCurrentRoundDuration();
+      const baseSpeed = getCurrentBaseSpeed();
+      const manualFlagEvent = loadedLevel
+        ? loadedLevel.events.find(ev => ev.spriteId === 'flag_finish')
+        : null;
+      const flagTime = manualFlagEvent ? Math.max(0, Number(manualFlagEvent.time) || 0) : duration;
+
+      finishRemainingDist = flagTime * baseSpeed;
+      finishTotalDist = Math.max(1, finishRemainingDist + (canvas.width + 20) - (dino.baseX + dino.standWidth));
+    }
+
+    // Создаёт спрайт финишного флага (flag_finish) у правого края экрана
+    function spawnFinishFlag(spawnOffset = 0) {
+      const entry = SPRITES_BY_ID.flag_finish;
+      const frames = entry && getAnimFrames(entry, entry.defaultAnimation);
+      const sprite = (frames && frames[0]) || [
+        '...#######',
+        '...#.#.#.#',
+        '...##.#.##',
+        '...#.#.#.#',
+        '...#######',
+        '...#......',
+        '...#......',
+        '...#......',
+        '...#......',
+        '...#......',
+        '#######...'
+      ];
+      const pixelSize = (entry && entry.pixelSize) || PIXEL_SIZE;
+      const width = sprite[0].length * pixelSize;
+      const height = sprite.length * pixelSize;
+
+      finishFlag = {
+        x: canvas.width + 20 + Math.max(-20, Math.min(0, spawnOffset)),
+        y: GROUND_Y - height,
+        width: width,
+        height: height,
+        pixelSize: pixelSize,
+        sprite: sprite,
+        color: (entry && entry.color) || '#15803d'
+      };
     }
 
     function getCurrentRoundDuration() {
@@ -696,7 +748,6 @@
     // Функция перезапуска игры в начальное состояние
     function restartGame() {
       isGameOver = false;
-      isTimeUp = false;
       isPaused = false;
       timeLeft = getCurrentRoundDuration();
       score = 0;
@@ -704,6 +755,7 @@
       lastMilestone = 0;
       rhinosSpawned = 0;
       resetLevelQueue();
+      resetFinishFlag();
       gameSpeed = getCurrentBaseSpeed();
       obstacles = [];
       rocks = [];
@@ -1038,22 +1090,8 @@
         return;
       }
 
-      // Отсчитываем оставшееся время раунда
+      // Уровень теперь заканчивается по касанию финишного флага, а не по таймеру
       timeLeft = Math.max(0, timeLeft - dt);
-      if (timeLeft <= 0) {
-        isGameOver = true;
-        isTimeUp = true;
-        dino.isBraking = false;
-        setDashing(false);
-        playScoreSound();
-
-        const finalScore = Math.floor(score);
-        if (finalScore > highScore) {
-          highScore = finalScore;
-          localStorage.setItem('dinoHighScore', highScore);
-        }
-        return;
-      }
 
       // Синхронизируем состояние динозавра с физически зажатыми клавишами
       // Пока зажата кнопка прыжка — рывок и тормоз заблокированы
@@ -1171,12 +1209,36 @@
           }
         }
         levelPendingEvents = stillPending;
-      } else if (gameSpeed > 20) {
+      } else if (gameSpeed > 20 && !finishFlag && finishRemainingDist > 260) {
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
           spawnObstacle();
           // Следующее препятствие появится через случайную паузу (от 1.1 до 2.0 секунд)
           spawnTimer = 1.1 + Math.random() * 0.9;
+        }
+      }
+
+      // Приближаем финишный флаг к динозавру со скоростью земли и завершаем уровень при касании
+      if (!finishFlag) {
+        finishRemainingDist -= worldSpeed * dt;
+        if (finishRemainingDist <= 0) {
+          spawnFinishFlag(finishRemainingDist);
+        }
+      } else {
+        finishFlag.x -= worldSpeed * dt;
+        if (dino.x + dino.width >= finishFlag.x + 6) {
+          isGameOver = true;
+          isFinished = true;
+          dino.isBraking = false;
+          setDashing(false);
+          playScoreSound();
+
+          const finalScore = Math.floor(score);
+          if (finalScore > highScore) {
+            highScore = finalScore;
+            localStorage.setItem('dinoHighScore', highScore);
+          }
+          return;
         }
       }
 
@@ -1366,7 +1428,7 @@
       let sprite = DINO_SPRITES.idle;
 
       if (isGameOver) {
-        sprite = isTimeUp ? DINO_SPRITES.idle : DINO_SPRITES.dead;
+        sprite = isFinished ? DINO_SPRITES.idle : DINO_SPRITES.dead;
       } else if (!isStarted) {
         sprite = DINO_SPRITES.idle;
       } else if (dino.isOnGround && dino.isDashing) {
@@ -1406,17 +1468,26 @@
       ctx.restore();
     }
 
-    // Функция отрисовки тонкого статус-бара оставшегося времени внизу сцены (уменьшается справа налево)
+    // Функция отрисовки финишного флага (flag_finish) в конце уровня
+    function drawFinishFlag() {
+      if (finishFlag) {
+        drawSprite(finishFlag.sprite, finishFlag.x, finishFlag.y, finishFlag.pixelSize, finishFlag.color);
+      }
+    }
+
+    // Функция отрисовки тонкого статус-бара оставшегося расстояния до финишного флага (уменьшается справа налево)
     function drawTimeBar() {
       const barHeight = 4;
       const barY = canvas.height - barHeight;
-      const progress = Math.max(0, timeLeft / getCurrentRoundDuration());
+      const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
+      const distLeft = Math.max(0, flagX - (dino.x + dino.width));
+      const progress = Math.max(0, Math.min(1, distLeft / finishTotalDist));
 
       // Светлая подложка на всю ширину
       ctx.fillStyle = '#e5e7eb';
       ctx.fillRect(0, barY, canvas.width, barHeight);
 
-      // Полоска оставшегося времени в цвет динозавра (уменьшается справа налево)
+      // Полоска оставшегося расстояния в цвет динозавра (уменьшается справа налево)
       ctx.fillStyle = dino.color;
       ctx.fillRect(0, barY, canvas.width * progress, barHeight);
     }
@@ -1502,11 +1573,11 @@
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Заголовок по центру: «ВРЕМЯ ВЫШЛО!» или «GAME OVER»
-      ctx.fillStyle = isTimeUp ? dino.color : '#374151';
+      // Заголовок по центру: «ФИНИШ!» или «GAME OVER»
+      ctx.fillStyle = isFinished ? dino.color : '#374151';
       ctx.font = 'bold 28px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(isTimeUp ? 'ВРЕМЯ ВЫШЛО!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
+      ctx.fillText(isFinished ? 'ФИНИШ!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
 
       // Подсказка для перезапуска
       ctx.fillStyle = '#6b7280';
@@ -1521,6 +1592,7 @@
       drawGround();
       drawRocks();
       drawObstacles();
+      drawFinishFlag();
       drawDino();
       drawParticles();
       drawFloatingTexts();
@@ -1590,7 +1662,7 @@
       const rhinoEntry = data.sprites.find(s => s.category === 'rhino');
       const pteroEntry = data.sprites.find(s => s.category === 'ptero');
       const cloudEntry = data.sprites.find(s => s.category === 'cloud');
-      const rockEntries = data.sprites.filter(s => s.category === 'rock');
+      const rockEntries = data.sprites.filter(s => s.category === 'rock' && s.id !== 'flag_finish');
 
       if (!dinoEntry || cactusEntries.length === 0 || !rhinoEntry || !pteroEntry || !cloudEntry || rockEntries.length === 0) {
         throw new Error('В sprites.json не хватает обязательных категорий спрайтов');
@@ -1634,6 +1706,7 @@
 
       // Камни больше не генерируются случайно — они расставляются вручную в editor.html
       rocks = [];
+      resetFinishFlag();
 
       spritesLoaded = true;
       loadSpritesBtn.hidden = true;
