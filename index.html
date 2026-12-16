@@ -1480,7 +1480,7 @@
       const barHeight = 4;
       const barY = canvas.height - barHeight;
       const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
-      const distLeft = Math.max(0, flagX - (dino.x + dino.width));
+      const distLeft = isFinished ? 0 : Math.max(0, flagX - (dino.baseX + dino.standWidth));
       const progress = Math.max(0, Math.min(1, distLeft / finishTotalDist));
 
       // Светлая подложка на всю ширину
