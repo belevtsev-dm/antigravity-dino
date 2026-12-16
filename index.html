@@ -287,6 +287,7 @@
     let isGameOver = false;   // Флаг: закончилась ли игра
     let isFinished = false;   // Флаг: динозавр добежал до финишного флага
     let timeLeft = gameTime;  // Ориентир длительности раунда (для баланса случайных носорогов)
+    let roundElapsed = 0;     // Фактическое время прохождения уровня в секундах
     let finishFlag = null;    // Финишный флаг на экране (flag_finish)
     let finishRemainingDist = 0; // Оставшееся расстояние (px) до появления флага у правого края экрана
     let finishTotalDist = 1;     // Полная стартовая дистанция от динозавра до флага (для статус-бара)
@@ -752,6 +753,7 @@
       isGameOver = false;
       isPaused = false;
       timeLeft = getCurrentRoundDuration();
+      roundElapsed = 0;
       score = 0;
       peakScore = 0;
       lastMilestone = 0;
@@ -1094,6 +1096,7 @@
 
       // Уровень теперь заканчивается по касанию финишного флага, а не по таймеру
       timeLeft = Math.max(0, timeLeft - dt);
+      roundElapsed += dt;
 
       // Синхронизируем состояние динозавра с физически зажатыми клавишами
       // Пока зажата кнопка прыжка — рывок и тормоз заблокированы
@@ -1590,16 +1593,26 @@
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Заголовок по центру: «ФИНИШ!» или «GAME OVER»
+      // Заголовок по центру: «ФИНИШ!» (и время прохождения) или «GAME OVER»
       ctx.fillStyle = isFinished ? dino.color : '#374151';
       ctx.font = 'bold 28px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(isFinished ? 'ФИНИШ!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - 10);
+      ctx.fillText(isFinished ? 'ФИНИШ!' : 'GAME OVER', canvas.width / 2, canvas.height / 2 - (isFinished ? 22 : 10));
+
+      if (isFinished) {
+        ctx.fillStyle = dino.color;
+        ctx.font = '600 18px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText('Время: ' + roundElapsed.toFixed(1) + ' с', canvas.width / 2, canvas.height / 2 + 6);
+      }
 
       // Подсказка для перезапуска
       ctx.fillStyle = '#6b7280';
       ctx.font = '15px system-ui, sans-serif';
-      ctx.fillText('Нажмите Пробел или кликните, чтобы начать заново', canvas.width / 2, canvas.height / 2 + 20);
+      ctx.fillText(
+        'Нажмите Пробел или кликните, чтобы начать заново',
+        canvas.width / 2,
+        canvas.height / 2 + (isFinished ? 34 : 20)
+      );
     }
 
     // Главная функция отрисовки кадра
