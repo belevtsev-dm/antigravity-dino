@@ -1407,12 +1407,12 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Небольшие штрихи под линией земли, чтобы видеть движение
-      ctx.fillStyle = '#9ca3af';
-      for (let x = groundOffset; x < canvas.width; x += 40) {
-        ctx.fillRect(x, GROUND_Y + 8, 12, 2);
-        ctx.fillRect(x + 22, GROUND_Y + 15, 6, 2);
-      }
+      // Пунктирные штрихи под линией земли временно отключены
+      // ctx.fillStyle = '#9ca3af';
+      // for (let x = groundOffset; x < canvas.width; x += 40) {
+      //   ctx.fillRect(x, GROUND_Y + 8, 12, 2);
+      //   ctx.fillRect(x + 22, GROUND_Y + 15, 6, 2);
+      // }
     }
 
     // Функция отрисовки декоративных камней на земле
