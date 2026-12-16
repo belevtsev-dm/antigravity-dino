@@ -296,6 +296,8 @@
     let gameSpeed = BASE_SPEED;
     let groundOffset = 0;     // Текущее смещение узора земли
     let score = 0;            // Текущие очки
+    let groundTraveled = 0;   // Сколько пикселей земли пройдено с начала раунда
+    let maxDinoTrackPos = 0;  // Максимальная координата носа динозавра вдоль трассы (для честного счёта)
     let peakScore = 0;        // Максимальные очки за текущий раунд (чтобы штраф -50 не снижал скорость)
     let lastMilestone = 0;    // Последняя пройденная сотня очков (для звука каждые 100 очков)
     let rhinosSpawned = 0;    // Сколько носорогов уже появилось в текущей игре (до 10)
@@ -755,6 +757,8 @@
       timeLeft = getCurrentRoundDuration();
       roundElapsed = 0;
       score = 0;
+      groundTraveled = 0;
+      maxDinoTrackPos = 0;
       peakScore = 0;
       lastMilestone = 0;
       rhinosSpawned = 0;
@@ -1104,15 +1108,6 @@
       dino.isBraking = !keys.jump && keys.brake;
       setDashing(!keys.jump && keys.dash);
 
-      // Начисляем очки пропорционально скорости (когда дино стоит — очки не бегут)
-      score += SCORE_RATE * (gameSpeed / BASE_SPEED) * dt;
-      peakScore = Math.max(peakScore, score);
-      const currentMilestone = Math.floor(score / 100);
-      if (currentMilestone > lastMilestone) {
-        lastMilestone = currentMilestone;
-        playScoreSound();
-      }
-
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
       // Базовая скорость игры постоянна (BASE_SPEED или baseSpeed из загруженного JSON-уровня)
       const prevDinoX = dino.x;
@@ -1157,6 +1152,21 @@
 
       // В прыжке слегка ускоряем прокрутку мира (+12%), чтобы компенсировать зрительную иллюзию замедления
       const worldSpeed = dino.isOnGround ? gameSpeed : gameSpeed * JUMP_SPEED_MULTIPLIER;
+
+      // Начисляем очки за реальную пройденную дистанцию носа динозавра вдоль трассы
+      // (в run и dash за одну и ту же дистанцию до флага начисляется одинаково, а спам dash не накручивает очки)
+      groundTraveled += worldSpeed * dt;
+      const dinoTrackPos = groundTraveled + ((dino.x + dino.width) - (dino.baseX + dino.standWidth));
+      if (dinoTrackPos > maxDinoTrackPos) {
+        score += SCORE_RATE * ((dinoTrackPos - maxDinoTrackPos) / BASE_SPEED);
+        maxDinoTrackPos = dinoTrackPos;
+      }
+      peakScore = Math.max(peakScore, score);
+      const currentMilestone = Math.floor(score / 100);
+      if (currentMilestone > lastMilestone) {
+        lastMilestone = currentMilestone;
+        playScoreSound();
+      }
 
       // Сдвигаем узор земли влево и зацикливаем каждые 40 пикселей
       groundOffset = (groundOffset - worldSpeed * dt) % 40;
