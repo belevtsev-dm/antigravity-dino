@@ -374,6 +374,12 @@
       color: var(--text);
     }
 
+    .preview-header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
     .preview-meta {
       font-weight: 500;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -991,7 +997,13 @@
       <!-- Игровой канвас с горизонтальной прокруткой (взаимное расположение спрайтов 1:1) -->
       <div class="preview-frame">
         <div class="preview-header">
-          <span>Игровой предпросмотр</span>
+          <div class="preview-header-left">
+            <span>Игровой предпросмотр</span>
+            <label class="timeline-toggle" title="Показать реальное смещение носорогов и птеродактилей при беге в рывке (×1.25)">
+              <input id="previewDashToggle" type="checkbox">
+              <span>Рывок ×1.25</span>
+            </label>
+          </div>
           <span id="previewMeta" class="preview-meta">масштаб 1:1 · 300 px/с · 60с</span>
         </div>
         <div id="previewScroll" class="preview-scroll">
@@ -1296,6 +1308,7 @@
       baseSpeed: 300,
       pxPerSec: 90,
       compactChips: false,
+      previewDash: false,
       selectedPresetKey: null,
       selectedEventId: null,
       nextId: 1,
@@ -1308,6 +1321,7 @@
     const levelBaseSpeedInput = document.getElementById('levelBaseSpeed');
     const zoomSelect = document.getElementById('zoomSelect');
     const compactChipsToggle = document.getElementById('compactChipsToggle');
+    const previewDashToggle = document.getElementById('previewDashToggle');
     const timelineScroll = document.getElementById('timelineScroll');
     const timelineCanvas = document.getElementById('timelineCanvas');
     const rulerRow = document.getElementById('rulerRow');
@@ -1340,6 +1354,7 @@
     const PREVIEW_DEFAULT_PIXEL = 3;
     const PREVIEW_LEFT_PAD = 72;
     const PREVIEW_RIGHT_PAD = 240;
+    const DASH_SPEED_MULTIPLIER = 1.25;
 
     function roundTime(t) {
       return Math.round(t * 20) / 20;
@@ -1688,7 +1703,17 @@
       }
     }
 
-    function getEventPreviewBox(ev) {
+    function getEventOwnSpeed(ev) {
+      if (ev.type === 'ptero') {
+        return Number.isFinite(Number(ev.flySpeed)) ? Number(ev.flySpeed) : 150;
+      }
+      if (ev.type === 'rhino') {
+        return Number.isFinite(Number(ev.runSpeed)) ? Number(ev.runSpeed) : 85;
+      }
+      return 0;
+    }
+
+    function getEventPreviewBox(ev, worldSpeed) {
       const entry = getEventSpriteEntry(ev);
       const sprite = getPreviewFrame(entry);
       if (!sprite || !sprite.length || !sprite[0]) return null;
@@ -1706,7 +1731,9 @@
 
       const width = sprite[0].length * pixelSize;
       const height = sprite.length * pixelSize;
-      const worldX = PREVIEW_LEFT_PAD + ev.time * state.baseSpeed;
+      const ownSpeed = getEventOwnSpeed(ev);
+      const arrivalTime = ev.time * (state.baseSpeed + ownSpeed) / (worldSpeed + ownSpeed);
+      const worldX = PREVIEW_LEFT_PAD + arrivalTime * worldSpeed;
       const y = ev.type === 'ptero'
         ? PREVIEW_GROUND_Y - height - (Number(ev.altitude) || 0)
         : PREVIEW_GROUND_Y - height;
@@ -1716,6 +1743,7 @@
         entry,
         sprite,
         pixelSize,
+        arrivalTime,
         worldX,
         y,
         width,
@@ -1727,11 +1755,22 @@
     }
 
     function renderGamePreview() {
+      const worldSpeed = state.baseSpeed * (state.previewDash ? DASH_SPEED_MULTIPLIER : 1);
       const viewW = Math.max(1, previewScroll.clientWidth || 800);
-      const totalWidth = Math.max(
-        viewW,
-        Math.ceil(PREVIEW_LEFT_PAD + state.duration * state.baseSpeed + PREVIEW_RIGHT_PAD)
-      );
+
+      const allBoxes = [];
+      let maxWorldX = PREVIEW_LEFT_PAD + state.duration * state.baseSpeed;
+      const sorted = [...state.events].sort((a, b) => a.time - b.time);
+      for (const ev of sorted) {
+        const box = getEventPreviewBox(ev, worldSpeed);
+        if (!box) continue;
+        allBoxes.push(box);
+        if (box.worldX + box.width > maxWorldX) {
+          maxWorldX = box.worldX + box.width;
+        }
+      }
+
+      const totalWidth = Math.max(viewW, Math.ceil(maxWorldX + PREVIEW_RIGHT_PAD));
       previewSpacer.style.width = totalWidth + 'px';
 
       if (previewCanvas.width !== viewW) {
@@ -1741,7 +1780,10 @@
         previewCanvas.height = PREVIEW_HEIGHT;
       }
 
-      previewMeta.textContent = 'масштаб 1:1 · ' + state.baseSpeed + ' px/с · ' + state.duration + 'с';
+      const speedText = Number.isInteger(worldSpeed) ? worldSpeed : worldSpeed.toFixed(1);
+      previewMeta.textContent = 'масштаб 1:1 · ' + speedText + ' px/с' +
+        (state.previewDash ? ' (рывок ×1.25)' : '') +
+        ' · ' + state.duration + 'с';
 
       const scrollLeft = previewScroll.scrollLeft;
       const ctx = previewCtx;
@@ -1749,14 +1791,14 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, viewW, PREVIEW_HEIGHT);
 
-      // 1. Вертикальная сетка по секундам (только видимый диапазон)
-      const minSec = Math.max(0, Math.floor((scrollLeft - PREVIEW_LEFT_PAD) / state.baseSpeed));
-      const maxSec = Math.min(state.duration, Math.ceil((scrollLeft + viewW - PREVIEW_LEFT_PAD) / state.baseSpeed));
+      // 1. Вертикальная сетка по реальным секундам (при рывке ×1.25 секунда длиннее в пикселях)
+      const minSec = Math.max(0, Math.floor((scrollLeft - PREVIEW_LEFT_PAD) / worldSpeed));
+      const maxSec = Math.min(state.duration, Math.ceil((scrollLeft + viewW - PREVIEW_LEFT_PAD) / worldSpeed));
       ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'center';
 
       for (let sec = minSec; sec <= maxSec; sec++) {
-        const sx = Math.round(PREVIEW_LEFT_PAD + sec * state.baseSpeed - scrollLeft) + 0.5;
+        const sx = Math.round(PREVIEW_LEFT_PAD + sec * worldSpeed - scrollLeft) + 0.5;
         const isMajor = sec % 5 === 0;
         ctx.beginPath();
         ctx.moveTo(sx, 0);
@@ -1814,10 +1856,7 @@
 
       // 4. Спрайты уровня: сначала фон/декор (collidable === false), затем твёрдые препятствия
       const visibleBoxes = [];
-      const sorted = [...state.events].sort((a, b) => a.time - b.time);
-      for (const ev of sorted) {
-        const box = getEventPreviewBox(ev);
-        if (!box) continue;
+      for (const box of allBoxes) {
         const sx = box.worldX - scrollLeft;
         if (sx + box.width < -20 || sx > viewW + 20) continue;
         visibleBoxes.push({ ...box, sx });
@@ -1848,7 +1887,7 @@
           ctx.fillRect(b.sx - 3, b.y - 3, b.width + 6, b.height + 6);
           ctx.strokeRect(b.sx - 3, b.y - 3, b.width + 6, b.height + 6);
 
-          const label = formatTime(b.ev.time) + 's';
+          const label = formatTime(b.arrivalTime) + 's';
           ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
           const tw = ctx.measureText(label).width + 8;
           const bx = b.sx + b.width / 2 - tw / 2;
@@ -2248,6 +2287,11 @@
     compactChipsToggle.addEventListener('change', (e) => {
       state.compactChips = e.target.checked;
       renderTimeline();
+    });
+
+    previewDashToggle.addEventListener('change', (e) => {
+      state.previewDash = e.target.checked;
+      renderGamePreview();
     });
 
     // 10. Экспорт и импорт JSON, пример уровня и очистка
