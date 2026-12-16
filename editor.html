@@ -875,7 +875,7 @@
         </label>
         <label class="meta-field">
           Длительность (с):
-          <input id="levelDuration" type="number" min="10" max="300" step="5" value="60">
+          <input id="levelDuration" type="number" min="1" max="300" step="1" value="60">
         </label>
         <label class="meta-field">
           Баз. скорость:
@@ -2222,7 +2222,7 @@
     });
 
     levelDurationInput.addEventListener('change', (e) => {
-      const val = Math.max(10, Math.min(300, Number(e.target.value) || 60));
+      const val = Math.max(1, Math.min(300, Number(e.target.value) || 60));
       state.duration = val;
       e.target.value = val;
       for (const ev of state.events) {
