@@ -1112,6 +1112,7 @@
 
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
       // Базовая скорость игры постоянна (BASE_SPEED или baseSpeed из загруженного JSON-уровня)
+      const prevDinoX = dino.x;
       const baseCurrentSpeed = getCurrentBaseSpeed();
       if (dino.isOnGround) {
         const speedBoost = dino.isDashing && !dino.isBraking ? DASH_SPEED_MULTIPLIER : 1;
@@ -1249,7 +1250,11 @@
       // никогда не дёргается при run ↔ dash, не замирает и плавно доходит ровно до 0 у флага
       const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
       const actualDist = Math.max(0, (flagX + 6) - (dino.x + dino.width));
-      const movedDist = worldSpeed * dt;
+      // При торможении из рывка (ноги упёрты в землю) дино едет влево вместе с землёй,
+      // поэтому реальное приближение к флагу равно worldSpeed * dt + (dino.x - prevDinoX) = 0
+      const movedDist = dino.isBraking
+        ? Math.max(0, worldSpeed * dt + (dino.x - prevDinoX))
+        : worldSpeed * dt;
       if (actualDist <= 0) {
         finishBarProgress = 0;
       } else if (movedDist > 0) {
