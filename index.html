@@ -290,6 +290,7 @@
     let finishFlag = null;    // Финишный флаг на экране (flag_finish)
     let finishRemainingDist = 0; // Оставшееся расстояние (px) до появления флага у правого края экрана
     let finishTotalDist = 1;     // Полная стартовая дистанция от динозавра до флага (для статус-бара)
+    let finishMinDistLeft = 1;   // Минимально достигнутая дистанция до флага (чтобы полоска никогда не росла назад)
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
     let groundOffset = 0;     // Текущее смещение узора земли
@@ -482,6 +483,7 @@
 
       finishRemainingDist = flagTime * baseSpeed;
       finishTotalDist = Math.max(1, finishRemainingDist + (canvas.width + 20) - (dino.baseX + dino.standWidth));
+      finishMinDistLeft = finishTotalDist;
     }
 
     // Создаёт спрайт финишного флага (flag_finish) у правого края экрана
@@ -1480,8 +1482,9 @@
       const barHeight = 4;
       const barY = canvas.height - barHeight;
       const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
-      const distLeft = isFinished ? 0 : Math.max(0, flagX - (dino.baseX + dino.standWidth));
-      const progress = Math.max(0, Math.min(1, distLeft / finishTotalDist));
+      const rawDistLeft = Math.max(0, flagX - (dino.x + dino.width));
+      finishMinDistLeft = isFinished ? 0 : Math.min(finishMinDistLeft, rawDistLeft);
+      const progress = Math.max(0, Math.min(1, finishMinDistLeft / finishTotalDist));
 
       // Светлая подложка на всю ширину
       ctx.fillStyle = '#e5e7eb';
