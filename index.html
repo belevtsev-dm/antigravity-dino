@@ -1482,8 +1482,13 @@
       const barHeight = 4;
       const barY = canvas.height - barHeight;
       const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
-      const rawDistLeft = Math.max(0, flagX - (dino.x + dino.width));
-      finishMinDistLeft = isFinished ? 0 : Math.min(finishMinDistLeft, rawDistLeft);
+      const baseDist = Math.max(0, flagX - (dino.baseX + dino.standWidth));
+      const actualDist = Math.max(0, flagX - (dino.x + dino.width));
+      // Всю трассу полоска идёт ровно по базовой точке A (как в d9ef075),
+      // а на последних 300 px перед флагом плавно сводится к реальному носу динозавра (чтобы в dash тоже было ровно 0)
+      const nearBlend = Math.max(0, Math.min(1, 1 - actualDist / 300));
+      const smoothDistLeft = baseDist * (1 - nearBlend) + actualDist * nearBlend;
+      finishMinDistLeft = isFinished ? 0 : Math.min(finishMinDistLeft, smoothDistLeft);
       const progress = Math.max(0, Math.min(1, finishMinDistLeft / finishTotalDist));
 
       // Светлая подложка на всю ширину
