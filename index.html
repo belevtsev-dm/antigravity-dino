@@ -290,7 +290,7 @@
     let finishFlag = null;    // Финишный флаг на экране (flag_finish)
     let finishRemainingDist = 0; // Оставшееся расстояние (px) до появления флага у правого края экрана
     let finishTotalDist = 1;     // Полная стартовая дистанция от динозавра до флага (для статус-бара)
-    let finishMinDistLeft = 1;   // Минимально достигнутая дистанция до флага (чтобы полоска никогда не росла назад)
+    let finishBarProgress = 1;   // Плавный прогресс статус-бара (от 1 до 0, без скачков и пауз)
     let lastTime = 0;         // Время предыдущего кадра (в миллисекундах)
     let gameSpeed = BASE_SPEED;
     let groundOffset = 0;     // Текущее смещение узора земли
@@ -483,7 +483,7 @@
 
       finishRemainingDist = flagTime * baseSpeed;
       finishTotalDist = Math.max(1, finishRemainingDist + (canvas.width + 20) - (dino.baseX + dino.standWidth));
-      finishMinDistLeft = finishTotalDist;
+      finishBarProgress = 1;
     }
 
     // Создаёт спрайт финишного флага (flag_finish) у правого края экрана
@@ -1231,6 +1231,7 @@
         if (dino.x + dino.width >= finishFlag.x + 6) {
           isGameOver = true;
           isFinished = true;
+          finishBarProgress = 0;
           dino.isBraking = false;
           setDashing(false);
           playScoreSound();
@@ -1242,6 +1243,17 @@
           }
           return;
         }
+      }
+
+      // Плавно уменьшаем статус-бар пропорционально пройденной за кадр доле оставшегося пути:
+      // никогда не дёргается при run ↔ dash, не замирает и плавно доходит ровно до 0 у флага
+      const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
+      const actualDist = Math.max(0, (flagX + 6) - (dino.x + dino.width));
+      const movedDist = worldSpeed * dt;
+      if (actualDist <= 0) {
+        finishBarProgress = 0;
+      } else if (movedDist > 0) {
+        finishBarProgress = Math.max(0, finishBarProgress * (actualDist / (actualDist + movedDist)));
       }
 
       // Двигаем препятствия: кактусы стоят на земле (worldSpeed), а птеродактили и носороги двигаются сами!
@@ -1481,14 +1493,7 @@
     function drawTimeBar() {
       const barHeight = 4;
       const barY = canvas.height - barHeight;
-      const flagX = finishFlag ? finishFlag.x : (canvas.width + 20 + finishRemainingDist);
-      const baseDist = Math.max(0, flagX - (dino.baseX + dino.standWidth));
-      const actualDist = Math.max(0, flagX - (dino.x + dino.width));
-      // Плавно и равномерно по всей длине трассы (без рывка в конце) сводим базовую точку A к реальному носу динозавра
-      const nearBlend = Math.max(0, Math.min(1, 1 - actualDist / finishTotalDist));
-      const smoothDistLeft = baseDist * (1 - nearBlend) + actualDist * nearBlend;
-      finishMinDistLeft = isFinished ? 0 : Math.min(finishMinDistLeft, smoothDistLeft);
-      const progress = Math.max(0, Math.min(1, finishMinDistLeft / finishTotalDist));
+      const progress = Math.max(0, Math.min(1, finishBarProgress));
 
       // Светлая подложка на всю ширину
       ctx.fillStyle = '#e5e7eb';
