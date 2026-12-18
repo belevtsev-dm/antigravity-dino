@@ -288,6 +288,7 @@
     let isPaused = false;     // Флаг: поставлена ли игра на паузу
     let isGameOver = false;   // Флаг: закончилась ли игра
     let deathBlinkTimer = 0;  // Таймер 3-кратного мигания динозавра при столкновении
+    let collidedObstacle = null; // Препятствие, с которым столкнулся динозавр (мигает синхронно с ним)
     let isFinished = false;   // Флаг: динозавр добежал до финишного флага
     let timeLeft = gameTime;  // Ориентир длительности раунда (для баланса случайных носорогов)
     let roundElapsed = 0;     // Фактическое время прохождения уровня в секундах
@@ -757,6 +758,7 @@
     function restartGame() {
       isGameOver = false;
       deathBlinkTimer = 0;
+      collidedObstacle = null;
       isPaused = false;
       timeLeft = getCurrentRoundDuration();
       roundElapsed = 0;
@@ -1306,6 +1308,7 @@
         if (!ignoreCollisions && obstacle.collidable !== false && isColliding(dino, obstacle)) {
           isGameOver = true;
           deathBlinkTimer = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
+          collidedObstacle = obstacle;
           dino.isBraking = false;
           setDashing(false);
           playGameOverSound();
@@ -1446,9 +1449,23 @@
       }
     }
 
+    // Возвращает true в те фазы 3-кратного мигания, когда динозавр и задетый объект скрыты
+    function isDeathBlinkHidden() {
+      if (!(isGameOver && !isFinished && deathBlinkTimer > 0)) {
+        return false;
+      }
+      const totalDuration = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
+      const phase = Math.floor((totalDuration - deathBlinkTimer) / DEATH_BLINK_HALF);
+      return phase % 2 === 0;
+    }
+
     // Функция отрисовки всех препятствий (кактусов, птеродактилей и носорогов)
     function drawObstacles() {
+      const blinkHidden = isDeathBlinkHidden();
       for (const obstacle of obstacles) {
+        if (blinkHidden && obstacle === collidedObstacle) {
+          continue;
+        }
         const sprite = obstacle.frames
           ? obstacle.frames[obstacle.animFrame]
           : obstacle.sprite;
@@ -1468,13 +1485,9 @@
 
     // Функция отрисовки динозавра (выбираем нужный спрайт в зависимости от состояния)
     function drawDino() {
-      // При столкновении динозавр мигает ровно 3 раза (чётные фазы — скрыт, нечётные — виден)
-      if (isGameOver && !isFinished && deathBlinkTimer > 0) {
-        const totalDuration = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
-        const phase = Math.floor((totalDuration - deathBlinkTimer) / DEATH_BLINK_HALF);
-        if (phase % 2 === 0) {
-          return;
-        }
+      // При столкновении динозавр и задетый объект синхронно мигают 3 раза
+      if (isDeathBlinkHidden()) {
+        return;
       }
 
       let sprite = DINO_SPRITES.idle;
