@@ -1321,6 +1321,8 @@
           deathBlinkTimer = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
           deathFadeTimer = DEATH_FADE_DURATION;
           collidedObstacle = obstacle;
+          particles = [];
+          floatingTexts = [];
           dino.isBraking = false;
           setDashing(false);
           playGameOverSound();
@@ -1331,7 +1333,7 @@
             highScore = finalScore;
             localStorage.setItem('dinoHighScore', highScore);
           }
-          break;
+          return;
         }
 
         // Бонус +30 за перепрыгивание носорога (засчитывается один раз за каждого)
