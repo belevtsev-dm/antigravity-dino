@@ -232,7 +232,8 @@
     const RHINO_JUMP_BONUS = 30;      // Бонусные очки за перепрыгивание носорога
     const DEATH_BLINK_COUNT = 2;      // Сколько раз мигает динозавр при столкновении
     const DEATH_BLINK_HALF = 0.10;    // Длительность половины мигания (сек): 3 мигания = 0.6 сек
-    const COLLISION_COLOR = '#6b7280'; // Серый цвет динозавра и задетого объекта при столкновении
+    const COLLISION_COLOR = '#6b7280';      // Серый цвет задетого объекта при столкновении
+    const DINO_COLLISION_COLOR = '#9ca3af'; // Более светлый серый цвет динозавра при столкновении
 
     // 3. Пиксельные спрайты игры — загружаются при старте из ./sprites/sprites.json
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -1509,7 +1510,7 @@
           : DINO_SPRITES.run[dino.animFrame % DINO_SPRITES.run.length];
       }
 
-      const color = (isGameOver && !isFinished) ? COLLISION_COLOR : dino.color;
+      const color = (isGameOver && !isFinished) ? DINO_COLLISION_COLOR : dino.color;
       drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, color);
     }
 
