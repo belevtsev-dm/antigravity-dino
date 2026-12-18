@@ -1336,13 +1336,17 @@
           return;
         }
 
-        // Бонус +30 за перепрыгивание носорога (засчитывается один раз за каждого)
+        // Бонус +30 за перепрыгивание носорога — начисляется только после полного прохождения (без риска столкновения)
         if (obstacle.type === 'rhino' && !obstacle.bonusAwarded) {
           const isHorizontallyAligned =
             dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
           const isAboveRhino = !dino.isOnGround && dino.y + dino.height <= obstacle.y + 8;
 
           if (isHorizontallyAligned && isAboveRhino) {
+            obstacle.pendingBonus = true;
+          }
+
+          if (obstacle.pendingBonus && obstacle.x + obstacle.width <= dino.x) {
             obstacle.bonusAwarded = true;
             score += RHINO_JUMP_BONUS;
             playBonusSound(false);
@@ -1354,40 +1358,45 @@
           }
         }
 
-        // Бонусы и штрафы за птеродактиля (засчитывается один раз за каждого):
+        // Бонусы и штрафы за птеродактиля — начисляются только после полного прохождения (без риска столкновения):
         // Чёрный: прыжок НАД ним (+20), пробег ПОД ним (-50)
         // Зелёный: пробег рывком ПОД ним (+40), прыжок НАД ним (-50)
         if (obstacle.type === 'ptero' && !obstacle.bonusAwarded) {
           const isHorizontallyAligned =
             dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
 
-          if (isHorizontallyAligned) {
+          if (isHorizontallyAligned && !obstacle.pendingOutcome) {
             const isGreenPtero = obstacle.altitude === 22;
             const isAbovePtero = !dino.isOnGround && dino.y + dino.height <= obstacle.y + 8;
             const isBelowPtero = dino.y >= obstacle.y + obstacle.height - 8;
+
+            if (isAbovePtero && !isGreenPtero) {
+              obstacle.pendingOutcome = 'jump_bonus';
+            } else if (isAbovePtero && isGreenPtero) {
+              obstacle.pendingOutcome = 'penalty';
+            } else if (isBelowPtero && isGreenPtero && dino.isDashing) {
+              obstacle.pendingOutcome = 'dash_bonus';
+            } else if (isBelowPtero && !isGreenPtero) {
+              obstacle.pendingOutcome = 'penalty';
+            }
+          }
+
+          if (obstacle.pendingOutcome && obstacle.x + obstacle.width <= dino.x) {
+            obstacle.bonusAwarded = true;
             const textX = obstacle.x + obstacle.width / 2;
             const textY = obstacle.y - 6;
-
             const textVx = -obstacleSpeed * 0.45;
             const textVy = -obstacleSpeed * 0.09;
 
-            if (isAbovePtero && !isGreenPtero) {
-              obstacle.bonusAwarded = true;
+            if (obstacle.pendingOutcome === 'jump_bonus') {
               score += PTERO_JUMP_BONUS;
               playBonusSound(false);
               spawnFloatingText('+' + PTERO_JUMP_BONUS, textX, textY, '#27ae60', textVx, textVy);
-            } else if (isAbovePtero && isGreenPtero) {
-              obstacle.bonusAwarded = true;
-              score = Math.max(0, score - PTERO_PENALTY);
-              playPenaltySound();
-              spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx, textVy);
-            } else if (isBelowPtero && isGreenPtero && dino.isDashing) {
-              obstacle.bonusAwarded = true;
+            } else if (obstacle.pendingOutcome === 'dash_bonus') {
               score += PTERO_DASH_BONUS;
               playBonusSound(true);
               spawnFloatingText('+' + PTERO_DASH_BONUS, textX, textY, '#16a34a', textVx, textVy);
-            } else if (isBelowPtero && !isGreenPtero) {
-              obstacle.bonusAwarded = true;
+            } else if (obstacle.pendingOutcome === 'penalty') {
               score = Math.max(0, score - PTERO_PENALTY);
               playPenaltySound();
               spawnFloatingText('-' + PTERO_PENALTY, textX, textY, '#f87171', textVx, textVy);
