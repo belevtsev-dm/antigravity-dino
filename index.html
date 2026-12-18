@@ -1461,29 +1461,39 @@
       return phase % 2 === 0;
     }
 
-    // Функция отрисовки всех препятствий (кактусов, птеродактилей и носорогов)
+    // Отрисовывает одно препятствие (кактус, птеродактиль, носорог или твёрдый камень)
+    function drawSingleObstacle(obstacle, isHitObstacle = false) {
+      const sprite = obstacle.frames
+        ? obstacle.frames[obstacle.animFrame]
+        : obstacle.sprite;
+      const color = isHitObstacle ? COLLISION_COLOR : obstacle.color;
+
+      if (obstacle.type === 'rhino') {
+        // Мягкий контур для носорога
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 2; // 4
+        drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize, color);
+        ctx.restore();
+      } else {
+        drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize || PIXEL_SIZE, color);
+      }
+    }
+
+    // Функция отрисовки всех препятствий (кроме задетого при столкновении — он рисуется поверх динозавра)
     function drawObstacles() {
-      const blinkHidden = isDeathBlinkHidden();
       for (const obstacle of obstacles) {
-        const isHitObstacle = isGameOver && !isFinished && obstacle === collidedObstacle;
-        if (blinkHidden && isHitObstacle) {
+        if (isGameOver && !isFinished && obstacle === collidedObstacle) {
           continue;
         }
-        const sprite = obstacle.frames
-          ? obstacle.frames[obstacle.animFrame]
-          : obstacle.sprite;
-        const color = isHitObstacle ? COLLISION_COLOR : obstacle.color;
+        drawSingleObstacle(obstacle, false);
+      }
+    }
 
-        if (obstacle.type === 'rhino') {
-          // Мягкий контур для носорога
-          ctx.save();
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 2; // 4
-          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize, color);
-          ctx.restore();
-        } else {
-          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize || PIXEL_SIZE, color);
-        }
+    // Рисует объект столкновения поверх динозавра (синхронно мигает с ним)
+    function drawCollidedObstacle() {
+      if (isGameOver && !isFinished && collidedObstacle && !isDeathBlinkHidden()) {
+        drawSingleObstacle(collidedObstacle, true);
       }
     }
 
@@ -1672,6 +1682,7 @@
       drawObstacles();
       drawFinishFlag();
       drawDino();
+      drawCollidedObstacle();
       drawParticles();
       drawFloatingTexts();
       drawStartScreen();
