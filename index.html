@@ -234,6 +234,7 @@
     const DEATH_BLINK_HALF = 0.10;    // Длительность половины мигания (сек): 3 мигания = 0.6 сек
     const COLLISION_COLOR = '#6b7280';      // Серый цвет задетого объекта при столкновении
     const DINO_COLLISION_COLOR = '#9ca3af'; // Более светлый серый цвет динозавра при столкновении
+    const DEATH_FADE_DURATION = 0.45;       // Длительность плавного исчезновения динозавра после мигания (сек)
 
     // 3. Пиксельные спрайты игры — загружаются при старте из ./sprites/sprites.json
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -289,7 +290,8 @@
     let isStarted = false;    // Флаг: нажал ли игрок старт
     let isPaused = false;     // Флаг: поставлена ли игра на паузу
     let isGameOver = false;   // Флаг: закончилась ли игра
-    let deathBlinkTimer = 0;  // Таймер 3-кратного мигания динозавра при столкновении
+    let deathBlinkTimer = 0;  // Таймер мигания динозавра при столкновении
+    let deathFadeTimer = 0;   // Таймер плавного исчезновения динозавра после мигания
     let collidedObstacle = null; // Препятствие, с которым столкнулся динозавр (мигает синхронно с ним)
     let isFinished = false;   // Флаг: динозавр добежал до финишного флага
     let timeLeft = gameTime;  // Ориентир длительности раунда (для баланса случайных носорогов)
@@ -760,6 +762,7 @@
     function restartGame() {
       isGameOver = false;
       deathBlinkTimer = 0;
+      deathFadeTimer = 0;
       collidedObstacle = null;
       isPaused = false;
       timeLeft = getCurrentRoundDuration();
@@ -1101,10 +1104,16 @@
 
     // Обновление состояния игры с учётом времени dt (в секундах с прошлого кадра)
     function update(dt) {
-      // Отсчитываем 3 мигания динозавра после столкновения
-      if (isGameOver && deathBlinkTimer > 0) {
-        deathBlinkTimer = Math.max(0, deathBlinkTimer - dt);
-        return;
+      // Отсчитываем мигание, а затем плавное исчезновение динозавра после столкновения
+      if (isGameOver && !isFinished) {
+        if (deathBlinkTimer > 0) {
+          deathBlinkTimer = Math.max(0, deathBlinkTimer - dt);
+          return;
+        }
+        if (deathFadeTimer > 0) {
+          deathFadeTimer = Math.max(0, deathFadeTimer - dt);
+          return;
+        }
       }
 
       // Пока игра не запущена, на паузе или уже окончена — мир стоит на месте
@@ -1310,6 +1319,7 @@
         if (!ignoreCollisions && obstacle.collidable !== false && isColliding(dino, obstacle)) {
           isGameOver = true;
           deathBlinkTimer = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
+          deathFadeTimer = DEATH_FADE_DURATION;
           collidedObstacle = obstacle;
           dino.isBraking = false;
           setDashing(false);
@@ -1499,8 +1509,8 @@
 
     // Функция отрисовки динозавра (выбираем нужный спрайт в зависимости от состояния)
     function drawDino() {
-      // При столкновении динозавр мигает с объектом, а затем исчезает
-      if (isDeathBlinkHidden() || (isGameOver && !isFinished && deathBlinkTimer <= 0)) {
+      // При столкновении динозавр мигает с объектом, затем плавно исчезает
+      if (isDeathBlinkHidden() || (isGameOver && !isFinished && deathBlinkTimer <= 0 && deathFadeTimer <= 0)) {
         return;
       }
 
@@ -1521,7 +1531,15 @@
       }
 
       const color = (isGameOver && !isFinished) ? DINO_COLLISION_COLOR : dino.color;
-      drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, color);
+
+      if (isGameOver && !isFinished && deathBlinkTimer <= 0 && deathFadeTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, deathFadeTimer / DEATH_FADE_DURATION);
+        drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, color);
+        ctx.restore();
+      } else {
+        drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, color);
+      }
     }
 
     // Функция отрисовки частиц пыли с плавным исчезновением
@@ -1643,7 +1661,7 @@
 
     // Функция отрисовки экрана окончания игры
     function drawGameOver() {
-      if (!isGameOver || deathBlinkTimer > 0) {
+      if (!isGameOver || deathBlinkTimer > 0 || deathFadeTimer > 0) {
         return;
       }
 
