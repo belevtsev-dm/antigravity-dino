@@ -342,9 +342,23 @@
     document.addEventListener('keydown', initAudio, { once: true });
     document.addEventListener('pointerdown', initAudio, { once: true });
 
+    let activeLandTone = null;
+
+    function stopLandSound() {
+      if (!activeLandTone) return;
+      try {
+        activeLandTone.osc.stop();
+        activeLandTone.osc.disconnect();
+        activeLandTone.gain.disconnect();
+      } catch (e) {}
+      activeLandTone = null;
+    }
+
     // Универсальный 8-битный синтезатор одной ноты
     function playTone(startFreq, endFreq, duration, type = 'square', volume = 0.08, delay = 0) {
-      if (isMuted) return;
+      if (isMuted) return null;
+
+      let nodes = null;
 
       const schedule = () => {
         if (!audioCtx || audioCtx.state !== 'running') return;
@@ -368,9 +382,13 @@
         osc.onended = () => {
           osc.disconnect();
           gain.disconnect();
+          if (activeLandTone && activeLandTone.osc === osc) {
+            activeLandTone = null;
+          }
         };
         osc.start(now);
         osc.stop(now + duration + 0.01);
+        nodes = { osc, gain };
       };
 
       const ready = initAudio();
@@ -379,9 +397,12 @@
       } else if (ready) {
         ready.then(schedule);
       }
+
+      return nodes;
     }
 
     function playJumpSound() {
+      stopLandSound();
       playTone(300, 620, 0.11, 'square', 0.05);
     }
 
@@ -422,10 +443,11 @@
     function playLandSound() {
       // Отчётливый, чуть более громкий и плотный «туп!» при приземлении после прыжка
       if (!audioCtx || audioCtx.state !== 'running') return;
+      stopLandSound();
       // playTone(140, 105, 0.025, 'sine', 0.08);
       // playTone(140, 40, 0.15, 'square', 0.08);
       // playTone(620, 100, 0.21, 'square', 0.06);
-      playTone(300, 620, 0.11, 'square', 0.05);
+      activeLandTone = playTone(300, 620, 0.11, 'square', 0.05);
     }
 
     muteBtn.addEventListener('click', () => {
@@ -1210,7 +1232,9 @@
 
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
-          playLandSound();
+          if (!dino.isJumpHeld) {
+            playLandSound();
+          }
           spawnDust(dino.x + dino.width / 2, GROUND_Y - 3, 2, true);
         }
       }
