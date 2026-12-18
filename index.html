@@ -230,7 +230,8 @@
     const RHINO_MAX_PER_GAME = 10;    // Максимум носорогов за одну игру
     const RHINO_ANIM_FPS = 8;         // Частота кадров анимации бега носорога (8 fps)
     const RHINO_JUMP_BONUS = 30;      // Бонусные очки за перепрыгивание носорога
-    const FAIL_DURATION = 0.65;       // Длительность анимации исчезновения динозавра при столкновении (сек)
+    const DEATH_BLINK_COUNT = 3;      // Сколько раз мигает динозавр при столкновении
+    const DEATH_BLINK_HALF = 0.10;    // Длительность половины мигания (сек): 3 мигания = 0.6 сек
 
     // 3. Пиксельные спрайты игры — загружаются при старте из ./sprites/sprites.json
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -286,11 +287,7 @@
     let isStarted = false;    // Флаг: нажал ли игрок старт
     let isPaused = false;     // Флаг: поставлена ли игра на паузу
     let isGameOver = false;   // Флаг: закончилась ли игра
-    let isFailing = false;    // Флаг: идёт анимация исчезновения динозавра после столкновения
-    let failTimer = 0;        // Сколько секунд осталось до завершения анимации fail
-    let failVx = 0;           // Горизонтальная скорость динозавра в момент столкновения
-    let failAnimInterval = 0.11; // Интервал смены кадров ног во время fail
-    let failWasDashing = false;  // Был ли динозавр в позе dash в момент столкновения
+    let deathBlinkTimer = 0;  // Таймер 3-кратного мигания динозавра при столкновении
     let isFinished = false;   // Флаг: динозавр добежал до финишного флага
     let timeLeft = gameTime;  // Ориентир длительности раунда (для баланса случайных носорогов)
     let roundElapsed = 0;     // Фактическое время прохождения уровня в секундах
@@ -759,10 +756,7 @@
     // Функция перезапуска игры в начальное состояние
     function restartGame() {
       isGameOver = false;
-      isFailing = false;
-      failTimer = 0;
-      failVx = 0;
-      failWasDashing = false;
+      deathBlinkTimer = 0;
       isPaused = false;
       timeLeft = getCurrentRoundDuration();
       roundElapsed = 0;
@@ -1001,7 +995,7 @@
 
     // Включение и выключение паузы (работает только во время активной игры)
     function togglePause() {
-      if (!isStarted || isGameOver || isFailing) {
+      if (!isStarted || isGameOver) {
         return;
       }
       isPaused = !isPaused;
@@ -1009,7 +1003,7 @@
 
     // Общее действие игрока: старт -> прыжок -> рестарт
     function handleAction() {
-      if (!spritesLoaded || isPaused || isFailing) {
+      if (!spritesLoaded || isPaused) {
         return;
       }
       if (!isStarted) {
@@ -1031,12 +1025,6 @@
 
     // Обработчик нажатий клавиш
     function handleKeyDown(event) {
-      if (isFailing) {
-        if (['Space', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'Escape'].includes(event.code)) {
-          event.preventDefault();
-        }
-        return;
-      }
       if (event.code === 'Escape') {
         event.preventDefault();
         togglePause();
@@ -1085,16 +1073,13 @@
     // Используем mouseenter (аналог onmouseover, но не срабатывает повторно на дочернем <span>):
     // при наведении динозавр прыгает один раз; для нового прыжка нужно увести курсор и навести снова
     jumpBtn.addEventListener('mouseenter', () => {
-      if (!isPaused && !isFailing) {
+      if (!isPaused) {
         handleAction();
       }
     });
 
     // На кнопке ▼ динозавр бежит в рывке, пока курсор находится внутри кнопки
     dashBtn.addEventListener('mouseenter', () => {
-      if (isFailing) {
-        return;
-      }
       keys.dash = true;
       if (!isPaused && !isStarted) {
         startGame();
@@ -1110,65 +1095,16 @@
     document.addEventListener('keyup', handleKeyUp);
     canvas.addEventListener('pointerdown', handleAction);
 
-    // Запускает анимацию fail: отключает управление, останавливает сцену и даёт динозавру продолжить движение, исчезая
-    function startFailSequence(currentWorldSpeed) {
-      isFailing = true;
-      failTimer = FAIL_DURATION;
-      failVx = currentWorldSpeed;
-      failWasDashing = dino.isDashing;
-      failAnimInterval = gameSpeed > 10
-        ? Math.min(0.14, Math.max(0.055, 0.11 * (BASE_SPEED / gameSpeed)))
-        : 0.11;
-
-      keys.jump = false;
-      keys.dash = false;
-      keys.brake = false;
-      dino.isJumpHeld = false;
-      dino.isBraking = false;
-      playGameOverSound();
-
-      // Если побили рекорд — сохраняем его в localStorage
-      const finalScore = Math.floor(score);
-      if (finalScore > highScore) {
-        highScore = finalScore;
-        localStorage.setItem('dinoHighScore', highScore);
-      }
-    }
-
     // Обновление состояния игры с учётом времени dt (в секундах с прошлого кадра)
     function update(dt) {
-      // Пока игра не запущена, на паузе или уже окончена — мир стоит на месте
-      if (!isStarted || isPaused || isGameOver) {
+      // Отсчитываем 3 мигания динозавра после столкновения
+      if (isGameOver && deathBlinkTimer > 0) {
+        deathBlinkTimer = Math.max(0, deathBlinkTimer - dt);
         return;
       }
 
-      // Во время fail сцена полностью стоит, но динозавр продолжает предыдущее движение и исчезает
-      if (isFailing) {
-        dino.x += failVx * dt;
-        if (!dino.isOnGround) {
-          dino.vy += GRAVITY * dt;
-          dino.y += dino.vy * dt;
-          const groundLevel = GROUND_Y - dino.height;
-          if (dino.y >= groundLevel) {
-            dino.y = groundLevel;
-            dino.vy = 0;
-            dino.isOnGround = true;
-          }
-        } else if (failVx > 10) {
-          dino.animTimer += dt;
-          if (dino.animTimer >= failAnimInterval) {
-            dino.animTimer = 0;
-            const activeFrames = failWasDashing ? DINO_SPRITES.dash : DINO_SPRITES.run;
-            dino.animFrame = (dino.animFrame + 1) % activeFrames.length;
-          }
-        }
-
-        failTimer = Math.max(0, failTimer - dt);
-        if (failTimer <= 0) {
-          isFailing = false;
-          isGameOver = true;
-          setDashing(false);
-        }
+      // Пока игра не запущена, на паузе или уже окончена — мир стоит на месте
+      if (!isStarted || isPaused || isGameOver) {
         return;
       }
 
@@ -1368,8 +1304,19 @@
         }
 
         if (!ignoreCollisions && obstacle.collidable !== false && isColliding(dino, obstacle)) {
-          startFailSequence(worldSpeed);
-          return;
+          isGameOver = true;
+          deathBlinkTimer = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
+          dino.isBraking = false;
+          setDashing(false);
+          playGameOverSound();
+
+          // Если побили рекорд — сохраняем его в localStorage
+          const finalScore = Math.floor(score);
+          if (finalScore > highScore) {
+            highScore = finalScore;
+            localStorage.setItem('dinoHighScore', highScore);
+          }
+          break;
         }
 
         // Бонус +30 за перепрыгивание носорога (засчитывается один раз за каждого)
@@ -1521,35 +1468,19 @@
 
     // Функция отрисовки динозавра (выбираем нужный спрайт в зависимости от состояния)
     function drawDino() {
-      // После завершения fail-анимации динозавр полностью исчез
-      if (isGameOver && !isFinished) {
-        return;
+      // При столкновении динозавр мигает ровно 3 раза (чётные фазы — скрыт, нечётные — виден)
+      if (isGameOver && !isFinished && deathBlinkTimer > 0) {
+        const totalDuration = DEATH_BLINK_COUNT * 2 * DEATH_BLINK_HALF;
+        const phase = Math.floor((totalDuration - deathBlinkTimer) / DEATH_BLINK_HALF);
+        if (phase % 2 === 0) {
+          return;
+        }
       }
 
       let sprite = DINO_SPRITES.idle;
 
-      if (isFailing) {
-        if (dino.isOnGround && failWasDashing) {
-          sprite = failVx <= 10
-            ? DINO_SPRITES.dash_idle
-            : DINO_SPRITES.dash[dino.animFrame % DINO_SPRITES.dash.length];
-        } else if (dino.isOnGround) {
-          sprite = failVx <= 10
-            ? DINO_SPRITES.idle
-            : DINO_SPRITES.run[dino.animFrame % DINO_SPRITES.run.length];
-        } else {
-          sprite = DINO_SPRITES.idle;
-        }
-
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, failTimer / FAIL_DURATION);
-        drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, dino.color);
-        ctx.restore();
-        return;
-      }
-
       if (isGameOver) {
-        sprite = DINO_SPRITES.idle;
+        sprite = isFinished ? DINO_SPRITES.idle : DINO_SPRITES.dead;
       } else if (!isStarted) {
         sprite = DINO_SPRITES.idle;
       } else if (dino.isOnGround && dino.isDashing) {
@@ -1684,7 +1615,7 @@
 
     // Функция отрисовки экрана окончания игры
     function drawGameOver() {
-      if (!isGameOver) {
+      if (!isGameOver || deathBlinkTimer > 0) {
         return;
       }
 
