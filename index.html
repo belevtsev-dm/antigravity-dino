@@ -232,6 +232,7 @@
     const RHINO_JUMP_BONUS = 30;      // Бонусные очки за перепрыгивание носорога
     const DEATH_BLINK_COUNT = 3;      // Сколько раз мигает динозавр при столкновении
     const DEATH_BLINK_HALF = 0.10;    // Длительность половины мигания (сек): 3 мигания = 0.6 сек
+    const COLLISION_COLOR = '#6b7280'; // Серый цвет динозавра и задетого объекта при столкновении
 
     // 3. Пиксельные спрайты игры — загружаются при старте из ./sprites/sprites.json
     // Символ '#' — закрашенный пиксель, '.' — пустое место
@@ -1463,22 +1464,24 @@
     function drawObstacles() {
       const blinkHidden = isDeathBlinkHidden();
       for (const obstacle of obstacles) {
-        if (blinkHidden && obstacle === collidedObstacle) {
+        const isHitObstacle = isGameOver && !isFinished && obstacle === collidedObstacle;
+        if (blinkHidden && isHitObstacle) {
           continue;
         }
         const sprite = obstacle.frames
           ? obstacle.frames[obstacle.animFrame]
           : obstacle.sprite;
+        const color = isHitObstacle ? COLLISION_COLOR : obstacle.color;
 
         if (obstacle.type === 'rhino') {
           // Мягкий контур для носорога
           ctx.save();
-          ctx.shadowColor = obstacle.color;
+          ctx.shadowColor = color;
           ctx.shadowBlur = 2; // 4
-          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize, obstacle.color);
+          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize, color);
           ctx.restore();
         } else {
-          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize || PIXEL_SIZE, obstacle.color);
+          drawSprite(sprite, obstacle.x, obstacle.y, obstacle.pixelSize || PIXEL_SIZE, color);
         }
       }
     }
@@ -1506,7 +1509,8 @@
           : DINO_SPRITES.run[dino.animFrame % DINO_SPRITES.run.length];
       }
 
-      drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, dino.color);
+      const color = (isGameOver && !isFinished) ? COLLISION_COLOR : dino.color;
+      drawSprite(sprite, dino.x, dino.y, PIXEL_SIZE, color);
     }
 
     // Функция отрисовки частиц пыли с плавным исчезновением
