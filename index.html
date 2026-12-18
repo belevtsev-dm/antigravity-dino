@@ -1661,9 +1661,17 @@
 
     // Функция отрисовки экрана окончания игры
     function drawGameOver() {
-      if (!isGameOver || deathBlinkTimer > 0 || deathFadeTimer > 0) {
+      if (!isGameOver || deathBlinkTimer > 0) {
         return;
       }
+
+      // Пока динозавр плавно исчезает (deathFadeTimer: 1 -> 0), экран GAME OVER плавно проявляется (0 -> 1)
+      const overlayAlpha = (!isFinished && deathFadeTimer > 0)
+        ? Math.max(0, Math.min(1, 1 - deathFadeTimer / DEATH_FADE_DURATION))
+        : 1;
+
+      ctx.save();
+      ctx.globalAlpha = overlayAlpha;
 
       // Лёгкое полупрозрачное затемнение поверх сцены
       ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
@@ -1689,6 +1697,8 @@
         canvas.width / 2,
         canvas.height / 2 + (isFinished ? 34 : 20)
       );
+
+      ctx.restore();
     }
 
     // Главная функция отрисовки кадра
