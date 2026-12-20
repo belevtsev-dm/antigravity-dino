@@ -428,6 +428,12 @@
       playTone(220, 160, 0.12, 'sawtooth', 0.06, 0.08);
     }
 
+    function playFailSound() {
+      // Короткий глухой сигнал неудачи (например, попытка рывка во время приседа)
+      playTone(180, 140, 0.07, 'square', 0.06, 0);
+      playTone(130, 100, 0.09, 'square', 0.06, 0.075);
+    }
+
     function playGameOverSound() {
       playTone(260, 90, 0.25, 'sawtooth', 0.09);
     }
@@ -1090,6 +1096,9 @@
         }
       } else if (event.code === 'ArrowRight' || event.code === 'KeyD') {
         event.preventDefault();
+        if (!event.repeat && keys.duck && isStarted && !isPaused && !isGameOver) {
+          playFailSound();
+        }
         keys.dash = true;
         if (!isPaused && !isStarted) {
           startGame();
@@ -1180,10 +1189,10 @@
       roundElapsed += dt;
 
       // Синхронизируем состояние динозавра с физически зажатыми клавишами
-      // Пока зажата кнопка прыжка — рывок, присед и тормоз заблокированы
+      // Пока зажата кнопка прыжка — рывок, присед и тормоз заблокированы; в приседе рывок тоже отключён
       dino.isJumpHeld = keys.jump;
       dino.isBraking = !keys.jump && keys.brake;
-      setDashing(!keys.jump && keys.dash);
+      setDashing(!keys.jump && !keys.duck && keys.dash);
       setDucking(!keys.jump && keys.duck);
 
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
