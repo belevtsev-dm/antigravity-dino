@@ -1232,6 +1232,8 @@
           const speedFactor = baseCurrentSpeed > 0 ? Math.min(1, gameSpeed / baseCurrentSpeed) : 0;
           const targetX = Math.max(dino.x, dino.baseX + dashOffset * speedFactor);
           dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
+        } else if (dino.isDucking && keys.dash) {
+          // В комбинации dash + duck динозавр остаётся в точке B (не откатывается к A), но бежит на скорости 1x
         } else {
           // После отпускания рывка плавно возвращаемся к точке A (также без «лунной походки» на месте)
           const desiredStep = (dino.x - dino.baseX) * Math.min(1, 10 * dt);
