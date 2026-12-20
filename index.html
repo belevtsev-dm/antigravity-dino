@@ -255,8 +255,9 @@
     ];
 
     // 3 высоты полёта птеродактиля над землёй:
-    // 4 — низкий (перепрыгнуть), 22 — средний (пригнуться!), 48 — высокий (пробежать под ним)
-    const PTERO_ALTITUDES = [4, 22, 48];
+    // 4 — низкий (перепрыгнуть), 28 — средний зелёный (проскочить в приседе duck!), 48 — высокий (пробежать под ним)
+    const GREEN_PTERO_ALTITUDE = 28;
+    const PTERO_ALTITUDES = [4, GREEN_PTERO_ALTITUDE, 48];
 
     // 5. 3 размера туч: чем туча «дальше», тем она меньше, светлее и медленнее
     const CLOUD_TYPES = [
@@ -765,10 +766,10 @@
     function isColliding(a, b) {
       const padAX = Math.min(4, a.width * 0.2);
       const padBX = Math.min(4, b.width * 0.2);
-      const padATop = Math.min(4, a.height * 0.2);
+      const padATop = Math.min(2, a.height * 0.2);
       const padABottom = a.isOnGround ? 0 : Math.min(4, a.height * 0.2); // Ноги на земле не «приподнимаем» отступом
       const padBTop = Math.min(4, b.height * 0.25);
-      const padBBottom = Math.min(4, b.height * 0.25);
+      const padBBottom = Math.min(2, b.height * 0.25);
 
       return (
         a.x + padAX < b.x + b.width - padBX &&
@@ -905,7 +906,8 @@
         const pteroEntry = (ev.spriteId && SPRITES_BY_ID[ev.spriteId]) || SPRITES_BY_ID.ptero;
         const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
         const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
-        const altitude = Number.isFinite(Number(ev.altitude)) ? Number(ev.altitude) : 22;
+        const rawAltitude = Number.isFinite(Number(ev.altitude)) ? Number(ev.altitude) : GREEN_PTERO_ALTITUDE;
+        const altitude = rawAltitude === 22 ? GREEN_PTERO_ALTITUDE : rawAltitude;
         const flySpeed = Number.isFinite(Number(ev.flySpeed)) ? Number(ev.flySpeed) : PTERO_FLY_SPEED;
 
         obstacles.push({
@@ -922,7 +924,7 @@
           bonusAwarded: false,
           collidable: resolveCollidable(ev, pteroEntry, true),
           speedMultiplier: 1.1,
-          color: ev.color || (altitude === 22 ? '#27ae60' : '#475569')
+          color: ev.color || (altitude === GREEN_PTERO_ALTITUDE ? '#27ae60' : '#475569')
         });
       } else if (ev.type === 'rhino') {
         const rhinoEntry = (ev.spriteId && SPRITES_BY_ID[ev.spriteId]) || SPRITES_BY_ID.rhino;
@@ -994,7 +996,7 @@
         const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
         const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
         const altitude = PTERO_ALTITUDES[Math.floor(Math.random() * PTERO_ALTITUDES.length)];
-        const isMiddlePtero = altitude === 22; // Средний птеродактиль: можно и перепрыгнуть, и проскочить снизу!
+        const isMiddlePtero = altitude === GREEN_PTERO_ALTITUDE; // Средний птеродактиль: можно и перепрыгнуть, и проскочить снизу!
 
         obstacles.push({
           type: 'ptero',
@@ -1436,7 +1438,7 @@
             dino.x + dino.width > obstacle.x && dino.x < obstacle.x + obstacle.width;
 
           if (isHorizontallyAligned && !obstacle.pendingOutcome) {
-            const isGreenPtero = obstacle.altitude === 22;
+            const isGreenPtero = obstacle.altitude === GREEN_PTERO_ALTITUDE;
             const isAbovePtero = !dino.isOnGround && dino.y + dino.height <= obstacle.y + 8;
             const isBelowPtero = dino.y >= obstacle.y + obstacle.height - 8;
 
