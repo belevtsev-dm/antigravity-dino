@@ -216,7 +216,7 @@
     // const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 70;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
-    const RETURN_SPEED_RATIO = 0.6;   // Скорость возврата к точке A (доля от скорости земли; < 1, чтобы не было ощущения остановки/отката)
+    const RETURN_SPEED_RATIO = 1.2;   // Скорость возврата к точке A (доля от скорости земли; < 1, чтобы не было ощущения остановки/отката)
     const BRAKE_DECEL = 5500;         // Скорость торможения при удержании ← (px/сек²)
     const ACCEL_RATE = 7000;           // Скорость разгона после отпускания ← (px/сек²)
     const PTERO_FLY_SPEED = 150;      // Собственная скорость полёта птеродактиля (летит даже когда дино стоит!)
@@ -351,7 +351,7 @@
         activeLandTone.osc.stop();
         activeLandTone.osc.disconnect();
         activeLandTone.gain.disconnect();
-      } catch (e) {}
+      } catch (e) { }
       activeLandTone = null;
     }
 
