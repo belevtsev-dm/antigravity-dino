@@ -189,6 +189,10 @@
       <input id="noCollisionToggle" type="checkbox">
       Без столкновений
     </label>
+    <label class="toggle">
+      <input id="driftToggle" type="checkbox">
+      Сдвиг вправо
+    </label>
   </div>
   <div class="controls">
     <button id="loadLevelBtn" class="action-btn action-btn-primary" type="button">Загрузить уровень (JSON)</button>
@@ -218,6 +222,9 @@
     // const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 20;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
+    const START_BASE_X = 110;         // Начальная координата точки A
+    const MAX_BASE_X = 450;           // Максимальная координата точки A при постепенном сдвиге вправо
+    const BASE_X_DRIFT_SPEED = 6;     // Скорость сдвига точки A (и B) вправо (px/сек) при включённом чекбоксе «Сдвиг вправо»
     const RETURN_SPEED_RATIO = 1.2;   // Скорость возврата к точке A (доля от скорости земли; < 1, чтобы не было ощущения остановки/отката)
     const BRAKE_DECEL = 5500;         // Скорость торможения при удержании ← (px/сек²)
     const ACCEL_RATE = 7000;           // Скорость разгона после отпускания ← (px/сек²)
@@ -474,6 +481,15 @@
       noCollisionToggle.blur(); // Убираем фокус, чтобы Пробел не переключал чекбокс
     });
 
+    // Чекбокс постепенного сдвига точки A (и B) вправо
+    const driftToggle = document.getElementById('driftToggle');
+    let enableBaseXDrift = false;
+
+    driftToggle.addEventListener('change', () => {
+      enableBaseXDrift = driftToggle.checked;
+      driftToggle.blur(); // Убираем фокус, чтобы Пробел не переключал чекбокс
+    });
+
     // 7.6. Загрузка уровня из JSON-файла (созданного в editor.html)
     const loadLevelBtn = document.getElementById('loadLevelBtn');
     const levelFileInput = document.getElementById('levelFileInput');
@@ -720,8 +736,8 @@
 
     // 9. Объект динозавра (размеры standWidth/dashWidth/y вычисляются сразу после загрузки sprites/sprites.json)
     const dino = {
-      baseX: 110,         // Точка A (базовая позиция динозавра)
-      x: 110,             // Текущая координата X (плавно смещается к точке B при ускорении)
+      baseX: START_BASE_X, // Точка A (базовая позиция динозавра)
+      x: START_BASE_X,     // Текущая координата X (плавно смещается к точке B при ускорении)
       standWidth: 0,
       standHeight: 0,
       dashWidth: 0,
@@ -825,6 +841,7 @@
       peakScore = 0;
       lastMilestone = 0;
       rhinosSpawned = 0;
+      dino.baseX = START_BASE_X;
       resetLevelQueue();
       resetFinishFlag();
       gameSpeed = getCurrentBaseSpeed();
@@ -1202,6 +1219,13 @@
       // Горизонтальную скорость и смещение (A ↔ B) меняем только на земле — в полёте сохраняется инерция!
       // Базовая скорость игры постоянна (BASE_SPEED или baseSpeed из загруженного JSON-уровня)
       const prevDinoX = dino.x;
+      const prevBaseX = dino.baseX;
+      // Если включён чекбокс «Сдвиг вправо» — постепенно сдвигаем точку A (и вместе с ней точку B) вправо
+      if (enableBaseXDrift && !dino.isBraking && gameSpeed > 10 && dino.baseX < MAX_BASE_X) {
+        const drift = Math.min(MAX_BASE_X - dino.baseX, BASE_X_DRIFT_SPEED * dt);
+        dino.baseX += drift;
+        dino.x += drift;
+      }
       const baseCurrentSpeed = getCurrentBaseSpeed();
       if (dino.isOnGround) {
         const isDashDuck = dino.isDucking && keys.dash && dino.x > dino.baseX + 0.5;
@@ -1370,7 +1394,7 @@
       // поэтому реальное приближение к флагу равно worldSpeed * dt + (dino.x - prevDinoX) = 0
       const movedDist = dino.isBraking
         ? Math.max(0, worldSpeed * dt + (dino.x - prevDinoX))
-        : worldSpeed * dt;
+        : worldSpeed * dt + Math.max(0, dino.baseX - prevBaseX);
       if (actualDist <= 0) {
         finishBarProgress = 0;
       } else if (movedDist > 0) {
