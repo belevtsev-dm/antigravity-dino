@@ -352,26 +352,12 @@
     document.addEventListener('keydown', initAudio, { once: true });
     document.addEventListener('pointerdown', initAudio, { once: true });
 
-    const LAND_SOUND_DELAY = 0.08; // Короткая задержка звука приземления (80 мс), чтобы при мгновенном прыжке после касания не было двойного звука
-    let landSoundTimer = 0;
-    let activeLandTone = null;
-
-    function stopLandSound() {
-      landSoundTimer = 0;
-      if (!activeLandTone) return;
-      try {
-        activeLandTone.osc.stop();
-        activeLandTone.osc.disconnect();
-        activeLandTone.gain.disconnect();
-      } catch (e) { }
-      activeLandTone = null;
-    }
+    const JUMP_SOUND_MUTE_AFTER_LAND = 0.12; // Время t (сек) после приземления, в течение которого звук прыжка не воспроизводится
+    let jumpSoundMuteTimer = 0;
 
     // Универсальный 8-битный синтезатор одной ноты
     function playTone(startFreq, endFreq, duration, type = 'square', volume = 0.08, delay = 0) {
-      if (isMuted) return null;
-
-      let nodes = null;
+      if (isMuted) return;
 
       const schedule = () => {
         if (!audioCtx || audioCtx.state !== 'running') return;
@@ -395,13 +381,9 @@
         osc.onended = () => {
           osc.disconnect();
           gain.disconnect();
-          if (activeLandTone && activeLandTone.osc === osc) {
-            activeLandTone = null;
-          }
         };
         osc.start(now);
         osc.stop(now + duration + 0.01);
-        nodes = { osc, gain };
       };
 
       const ready = initAudio();
@@ -410,12 +392,10 @@
       } else if (ready) {
         ready.then(schedule);
       }
-
-      return nodes;
     }
 
     function playJumpSound() {
-      stopLandSound();
+      if (jumpSoundMuteTimer > 0) return;
       playTone(300, 620, 0.11, 'square', 0.05);
     }
 
@@ -462,11 +442,10 @@
     function playLandSound() {
       // Отчётливый, чуть более громкий и плотный «туп!» при приземлении после прыжка
       if (!audioCtx || audioCtx.state !== 'running') return;
-      stopLandSound();
       // playTone(140, 105, 0.025, 'sine', 0.08);
       // playTone(140, 40, 0.15, 'square', 0.08);
       // playTone(620, 100, 0.21, 'square', 0.06);
-      activeLandTone = playTone(300, 620, 0.11, 'square', 0.05);
+      playTone(300, 620, 0.11, 'square', 0.05);
     }
 
     muteBtn.addEventListener('click', () => {
@@ -861,7 +840,7 @@
       dino.isJumpHeld = false;
       setDashing(false);
       setDucking(false);
-      stopLandSound();
+      jumpSoundMuteTimer = 0;
       dino.animTimer = 0;
       dino.animFrame = 0;
     }
@@ -1301,6 +1280,10 @@
       dino.vy += GRAVITY * dt;
       dino.y += dino.vy * dt;
 
+      if (jumpSoundMuteTimer > 0) {
+        jumpSoundMuteTimer = Math.max(0, jumpSoundMuteTimer - dt);
+      }
+
       // Проверяем приземление, чтобы динозавр не провалился сквозь землю
       const groundLevel = GROUND_Y - dino.height;
       if (dino.y >= groundLevel) {
@@ -1313,9 +1296,8 @@
 
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
-          if (!dino.isJumpHeld) {
-            landSoundTimer = LAND_SOUND_DELAY;
-          }
+          playLandSound();
+          jumpSoundMuteTimer = JUMP_SOUND_MUTE_AFTER_LAND;
           spawnDust(dino.x + dino.width / 2, GROUND_Y - 3, 2, true);
         }
       }
@@ -1323,14 +1305,6 @@
       // Если кнопка прыжка всё ещё зажата — сразу прыгаем снова (не зависим от автоповтора ОС)
       if (dino.isOnGround && dino.isJumpHeld) {
         jump();
-      }
-
-      // Проигрываем отложенный звук приземления, только если за LAND_SOUND_DELAY игрок не нажал прыжок
-      if (landSoundTimer > 0) {
-        landSoundTimer = Math.max(0, landSoundTimer - dt);
-        if (landSoundTimer === 0 && dino.isOnGround && !dino.isJumpHeld) {
-          playLandSound();
-        }
       }
 
       // Переключаем кадр анимации ног и играем «тук» только пока бежим и не тормозим
@@ -1442,7 +1416,7 @@
           dino.isBraking = false;
           setDashing(false);
           setDucking(false);
-          stopLandSound();
+          jumpSoundMuteTimer = 0;
           playGameOverSound();
 
           // Если побили рекорд — сохраняем его в localStorage
