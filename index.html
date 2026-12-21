@@ -1735,8 +1735,9 @@
       ctx.fillStyle = '#374151';
       ctx.fillText(formatScore(score), canvas.width - 20, 32);
 
-      // Текущая скорость игры (для контроля) — в левом верхнем углу
-      const displayedSpeed = (isStarted && !isGameOver) ? Math.round(gameSpeed) : 0;
+      // Текущая скорость прокрутки мира (с учётом JUMP_SPEED_MULTIPLIER в прыжке) — в левом верхнем углу
+      const currentWorldSpeed = dino.isOnGround ? gameSpeed : gameSpeed * JUMP_SPEED_MULTIPLIER;
+      const displayedSpeed = (isStarted && !isGameOver) ? Math.round(currentWorldSpeed) : 0;
       ctx.font = 'bold 14px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'left';
       ctx.fillStyle = '#6b7280';
