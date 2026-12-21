@@ -251,6 +251,7 @@
     let CACTUS_SPRITES = [];
     let RHINO_SPRITES = [];
     let PTERO_SPRITES = [];
+    let PTERO_CRY_SPRITES = [];
     let CLOUD_SPRITE = [];
     let ROCK_SPRITES = [];
     let SPRITES_BY_ID = {};   // Словарь всех спрайтов v2 по уникальному id
@@ -906,10 +907,12 @@
         }
       } else if (ev.type === 'ptero') {
         const pteroEntry = (ev.spriteId && SPRITES_BY_ID[ev.spriteId]) || SPRITES_BY_ID.ptero;
-        const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
-        const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
         const rawAltitude = Number.isFinite(Number(ev.altitude)) ? Number(ev.altitude) : GREEN_PTERO_ALTITUDE;
         const altitude = rawAltitude === 22 ? GREEN_PTERO_ALTITUDE : rawAltitude;
+        const isMiddlePtero = altitude === GREEN_PTERO_ALTITUDE;
+        const frames = isMiddlePtero ? PTERO_CRY_SPRITES : PTERO_SPRITES;
+        const width = frames[0][0].length * PIXEL_SIZE;
+        const height = frames[0].length * PIXEL_SIZE;
         const flySpeed = Number.isFinite(Number(ev.flySpeed)) ? Number(ev.flySpeed) : PTERO_FLY_SPEED;
 
         obstacles.push({
@@ -920,13 +923,13 @@
           height: height,
           altitude: altitude,
           flySpeed: flySpeed,
-          frames: PTERO_SPRITES,
+          frames: frames,
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,
           collidable: resolveCollidable(ev, pteroEntry, true),
           speedMultiplier: 1.1,
-          color: ev.color || (altitude === GREEN_PTERO_ALTITUDE ? '#27ae60' : '#475569')
+          color: ev.color || (isMiddlePtero ? '#27ae60' : '#475569')
         });
       } else if (ev.type === 'rhino') {
         const rhinoEntry = (ev.spriteId && SPRITES_BY_ID[ev.spriteId]) || SPRITES_BY_ID.rhino;
@@ -995,10 +998,11 @@
       const shouldSpawnPtero = score >= 50 && Math.random() < 0.35;
 
       if (shouldSpawnPtero) {
-        const width = PTERO_SPRITES[0][0].length * PIXEL_SIZE;
-        const height = PTERO_SPRITES[0].length * PIXEL_SIZE;
         const altitude = PTERO_ALTITUDES[Math.floor(Math.random() * PTERO_ALTITUDES.length)];
         const isMiddlePtero = altitude === GREEN_PTERO_ALTITUDE; // Средний птеродактиль: можно и перепрыгнуть, и проскочить снизу!
+        const frames = isMiddlePtero ? PTERO_CRY_SPRITES : PTERO_SPRITES;
+        const width = frames[0][0].length * PIXEL_SIZE;
+        const height = frames[0].length * PIXEL_SIZE;
 
         obstacles.push({
           type: 'ptero',
@@ -1007,7 +1011,7 @@
           width: width,
           height: height,
           altitude: altitude,
-          frames: PTERO_SPRITES,
+          frames: frames,
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,  // Начислили ли уже бонус (+20 или +40) за этого птеродактиля
@@ -1920,6 +1924,7 @@
       CACTUS_SPRITES = cactusEntries.map(entry => getAnimFrames(entry, entry.defaultAnimation)[0]);
       RHINO_SPRITES = getAnimFrames(rhinoEntry, 'run');
       PTERO_SPRITES = getAnimFrames(pteroEntry, 'fly');
+      PTERO_CRY_SPRITES = getAnimFrames(pteroEntry, 'cry') || PTERO_SPRITES;
       CLOUD_SPRITE = getAnimFrames(cloudEntry, 'idle')[0];
       ROCK_SPRITES = rockEntries.map(entry => getAnimFrames(entry, entry.defaultAnimation)[0]);
 
