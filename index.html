@@ -267,6 +267,7 @@
     // 3 высоты полёта птеродактиля над землёй:
     // 4 — низкий (перепрыгнуть), 28 — средний зелёный (проскочить в приседе duck!), 48 — высокий (пробежать под ним)
     const GREEN_PTERO_ALTITUDE = 28;
+    const GREEN_PTERO_ANIM_FPS = 8;
     const PTERO_ALTITUDES = [4, GREEN_PTERO_ALTITUDE, 48];
 
     // 5. 3 размера туч: чем туча «дальше», тем она меньше, светлее и медленнее
@@ -924,6 +925,7 @@
           altitude: altitude,
           flySpeed: flySpeed,
           frames: frames,
+          animFps: isMiddlePtero ? GREEN_PTERO_ANIM_FPS : 0,
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,
@@ -1012,6 +1014,7 @@
           height: height,
           altitude: altitude,
           frames: frames,
+          animFps: isMiddlePtero ? GREEN_PTERO_ANIM_FPS : 0,
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,  // Начислили ли уже бонус (+20 или +40) за этого птеродактиля
@@ -1400,9 +1403,9 @@
             : worldSpeed;
         obstacle.x -= obstacleSpeed * dt;
 
-        // Анимация кадров: у птеродактиля — каждые 0.18 сек, у носорогов — своя частота animFps (8 и 10 fps)
+        // Анимация кадров: у среднего птеродактиля — 8 fps, у обычного — каждые 0.18 сек, у носорогов — своя частота animFps
         if (obstacle.type === 'ptero' || obstacle.type === 'rhino') {
-          const frameInterval = obstacle.type === 'rhino' ? 1 / obstacle.animFps : 0.18;
+          const frameInterval = obstacle.animFps > 0 ? 1 / obstacle.animFps : 0.18;
           obstacle.animTimer += dt;
           if (obstacle.animTimer >= frameInterval) {
             obstacle.animTimer -= frameInterval;
