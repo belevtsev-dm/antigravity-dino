@@ -213,6 +213,7 @@
     const BASE_SPEED = 300;           // Начальная скорость мира (пикселей в секунду)
     const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
     const DASH_SPEED_MULTIPLIER = 1.25; // Ускорение игры при рывке (+25%)
+    const DASH_DUCK_SPEED_MULTIPLIER = 1.15; // Скорость игры в комбинации dash + duck в точке B (+15%)
     // const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 70;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
@@ -1202,7 +1203,10 @@
       const prevDinoX = dino.x;
       const baseCurrentSpeed = getCurrentBaseSpeed();
       if (dino.isOnGround) {
-        const speedBoost = dino.isDashing && !dino.isBraking ? DASH_SPEED_MULTIPLIER : 1;
+        const isDashDuck = dino.isDucking && keys.dash && dino.x > dino.baseX + 0.5;
+        const speedBoost = dino.isBraking
+          ? 1
+          : (dino.isDashing ? DASH_SPEED_MULTIPLIER : (isDashDuck ? DASH_DUCK_SPEED_MULTIPLIER : 1));
         const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
 
         // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
@@ -1232,8 +1236,8 @@
           const speedFactor = baseCurrentSpeed > 0 ? Math.min(1, gameSpeed / baseCurrentSpeed) : 0;
           const targetX = Math.max(dino.x, dino.baseX + dashOffset * speedFactor);
           dino.x += (targetX - dino.x) * Math.min(1, 10 * dt);
-        } else if (dino.isDucking && keys.dash) {
-          // В комбинации dash + duck динозавр остаётся в точке B (не откатывается к A), но бежит на скорости 1x
+        } else if (isDashDuck) {
+          // В комбинации dash + duck динозавр остаётся в точке B (не откатывается к A) и бежит на скорости 1.15x
         } else {
           // После отпускания рывка плавно возвращаемся к точке A (также без «лунной походки» на месте)
           const desiredStep = (dino.x - dino.baseX) * Math.min(1, 10 * dt);
