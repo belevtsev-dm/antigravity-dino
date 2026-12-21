@@ -352,7 +352,7 @@
     document.addEventListener('keydown', initAudio, { once: true });
     document.addEventListener('pointerdown', initAudio, { once: true });
 
-    const JUMP_SOUND_MUTE_AFTER_LAND = 0.12; // Время t (сек) после приземления, в течение которого звук прыжка не воспроизводится
+    const JUMP_SOUND_MUTE_AFTER_LAND = 0.05; // Время t (сек) после приземления, в течение которого звук прыжка не воспроизводится
     let jumpSoundMuteTimer = 0;
 
     // Универсальный 8-битный синтезатор одной ноты
