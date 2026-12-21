@@ -731,6 +731,33 @@
       border-color: var(--primary);
       background: #eff6ff;
     }
+
+    #framesList .frame-btn {
+      cursor: grab;
+      position: relative;
+    }
+
+    #framesList .frame-btn:active {
+      cursor: grabbing;
+    }
+
+    #framesList .frame-btn.dragging {
+      opacity: 0.45;
+    }
+
+    #framesList .frame-btn.drag-over-left {
+      box-shadow: -3px 0 0 0 var(--primary);
+    }
+
+    #framesList .frame-btn.drag-over-right {
+      box-shadow: 3px 0 0 0 var(--primary);
+    }
+
+    .frame-move-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
   </style>
 </head>
 
@@ -756,7 +783,11 @@
     <div class="card">
       <div class="row" style="justify-content: space-between;">
         <div class="row">
-          <div class="row" id="framesList"></div>
+          <div class="row" id="framesList" title="Перетаскивайте кадры, чтобы менять их порядок"></div>
+          <div class="frame-move-group">
+            <button id="moveFrameLeftBtn" title="Переместить активный кадр влево" disabled>◀</button>
+            <button id="moveFrameRightBtn" title="Переместить активный кадр вправо" disabled>▶</button>
+          </div>
           <button id="addFrameBtn">➕ Пустой кадр</button>
           <button id="dupFrameBtn">📄 Дублировать</button>
           <button id="delFrameBtn" class="danger">🗑 Удалить кадр</button>
@@ -848,7 +879,11 @@
       <div class="workspace-col">
         <div class="card">
           <div class="panel-title">
-            <span>Сетка для рисования (<strong id="activeFrameTitle">Кадр 1</strong>)</span>
+            <div class="row" style="gap:6px;">
+              <span>Сетка для рисования (<strong id="activeFrameTitle">Кадр 1</strong>)</span>
+              <button id="copyFrameBtn" class="btn-xs" title="Копировать текущий кадр (Ctrl+C)">📋 Копировать</button>
+              <button id="pasteFrameBtn" class="btn-xs" title="Вставить скопированный кадр в текущий (Ctrl+V)" disabled>📥 Вставить</button>
+            </div>
             <div class="row" style="gap:6px;">
               <span class="badge accent" id="loadedAnimBadge" style="display:none;"></span>
               <button id="applyAnimBtn" class="primary btn-xs" style="display:none;"
@@ -860,7 +895,7 @@
             <canvas id="editorCanvas"></canvas>
           </div>
           <div class="editor-footer">
-            <span>ЛКМ / палец — активный цвет, ПКМ — стереть, 1/2/3 — кисть, Alt+Стрелки — сдвиг, Ctrl+Z — отмена</span>
+            <span>ЛКМ / палец — активный цвет, ПКМ — стереть, 1/2/3 — кисть, Alt+Стрелки — сдвиг, Ctrl+C/V — кадр, Ctrl+Z — отмена</span>
             <span id="pixelCount">Пикселей: 0</span>
           </div>
         </div>
@@ -1159,22 +1194,94 @@
         dimBadge.textContent = width + " × " + height;
       }
 
+      let draggedFrameIndex = null;
+      const moveFrameLeftBtn = document.getElementById("moveFrameLeftBtn");
+      const moveFrameRightBtn = document.getElementById("moveFrameRightBtn");
+
+      function moveFrame(fromIdx, toIdx) {
+        if (
+          fromIdx === toIdx ||
+          fromIdx < 0 || fromIdx >= frames.length ||
+          toIdx < 0 || toIdx >= frames.length
+        ) {
+          return;
+        }
+        saveHistory();
+        const [moved] = frames.splice(fromIdx, 1);
+        frames.splice(toIdx, 0, moved);
+
+        if (currentFrame === fromIdx) {
+          currentFrame = toIdx;
+        } else if (fromIdx < currentFrame && toIdx >= currentFrame) {
+          currentFrame--;
+        } else if (fromIdx > currentFrame && toIdx <= currentFrame) {
+          currentFrame++;
+        }
+        renderAll();
+      }
+
       function renderFramesBar() {
         framesList.innerHTML = "";
         frames.forEach((_, idx) => {
           const btn = document.createElement("button");
-          btn.className = idx === currentFrame ? "active" : "";
+          btn.className = "frame-btn" + (idx === currentFrame ? " active" : "");
           btn.textContent = "Кадр " + (idx + 1);
+          btn.draggable = frames.length > 1;
+          btn.title = frames.length > 1
+            ? "Перетащите, чтобы изменить порядок кадров"
+            : "Кадр " + (idx + 1);
+
           btn.onclick = () => {
             currentFrame = idx;
             renderFramesBar();
             renderEditor();
             updatePreviews();
           };
+
+          btn.ondragstart = e => {
+            draggedFrameIndex = idx;
+            btn.classList.add("dragging");
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", String(idx));
+            }
+          };
+
+          btn.ondragover = e => {
+            if (draggedFrameIndex === null || draggedFrameIndex === idx) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+            btn.classList.toggle("drag-over-left", draggedFrameIndex > idx);
+            btn.classList.toggle("drag-over-right", draggedFrameIndex < idx);
+          };
+
+          btn.ondragleave = () => {
+            btn.classList.remove("drag-over-left", "drag-over-right");
+          };
+
+          btn.ondrop = e => {
+            e.preventDefault();
+            btn.classList.remove("drag-over-left", "drag-over-right");
+            if (draggedFrameIndex !== null && draggedFrameIndex !== idx) {
+              const from = draggedFrameIndex;
+              draggedFrameIndex = null;
+              moveFrame(from, idx);
+            }
+          };
+
+          btn.ondragend = () => {
+            draggedFrameIndex = null;
+            framesList.querySelectorAll(".frame-btn").forEach(el => {
+              el.classList.remove("dragging", "drag-over-left", "drag-over-right");
+            });
+          };
+
           framesList.appendChild(btn);
         });
         activeFrameTitle.textContent = "Кадр " + (currentFrame + 1);
         document.getElementById("delFrameBtn").disabled = frames.length <= 1;
+        moveFrameLeftBtn.disabled = frames.length <= 1 || currentFrame <= 0;
+        moveFrameRightBtn.disabled = frames.length <= 1 || currentFrame >= frames.length - 1;
       }
 
       function renderEditor() {
@@ -1544,6 +1651,46 @@
         renderAll();
       };
 
+      moveFrameLeftBtn.onclick = () => moveFrame(currentFrame, currentFrame - 1);
+      moveFrameRightBtn.onclick = () => moveFrame(currentFrame, currentFrame + 1);
+
+      const copyFrameBtn = document.getElementById("copyFrameBtn");
+      const pasteFrameBtn = document.getElementById("pasteFrameBtn");
+      let copiedFrame = null;
+
+      function copyCurrentFrame() {
+        const grid = frames[currentFrame];
+        if (!grid) return;
+        copiedFrame = {
+          width,
+          height,
+          grid: grid.map(row => [...row])
+        };
+        pasteFrameBtn.disabled = false;
+        pasteFrameBtn.title = "Вставить скопированный кадр (" + width + "×" + height + ") в текущий (Ctrl+V)";
+        const orig = "📋 Копировать";
+        copyFrameBtn.textContent = "✅ Скопировано";
+        setTimeout(() => { copyFrameBtn.textContent = orig; }, 1000);
+      }
+
+      function pasteIntoCurrentFrame() {
+        if (!copiedFrame) return;
+        saveHistory();
+        const nextGrid = createEmptyGrid(width, height);
+        const copyH = Math.min(height, copiedFrame.height);
+        const copyW = Math.min(width, copiedFrame.width);
+        for (let y = 0; y < copyH; y++) {
+          for (let x = 0; x < copyW; x++) {
+            nextGrid[y][x] = copiedFrame.grid[y][x];
+          }
+        }
+        frames[currentFrame] = nextGrid;
+        renderAll();
+      }
+
+      copyFrameBtn.onclick = copyCurrentFrame;
+      pasteFrameBtn.onclick = pasteIntoCurrentFrame;
+
       document.getElementById("onionSkinCheck").onchange = e => {
         showOnion = e.target.checked;
         renderEditor();
@@ -1663,6 +1810,17 @@
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
           e.preventDefault();
           undo();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") {
+          const sel = window.getSelection && window.getSelection().toString();
+          if (!sel) {
+            e.preventDefault();
+            copyCurrentFrame();
+          }
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") {
+          if (copiedFrame) {
+            e.preventDefault();
+            pasteIntoCurrentFrame();
+          }
         } else if (e.code === "Space") {
           e.preventDefault();
           togglePlay();
