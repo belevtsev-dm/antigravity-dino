@@ -352,9 +352,12 @@
     document.addEventListener('keydown', initAudio, { once: true });
     document.addEventListener('pointerdown', initAudio, { once: true });
 
+    const LAND_SOUND_DELAY = 0.08; // Короткая задержка звука приземления (80 мс), чтобы при мгновенном прыжке после касания не было двойного звука
+    let landSoundTimer = 0;
     let activeLandTone = null;
 
     function stopLandSound() {
+      landSoundTimer = 0;
       if (!activeLandTone) return;
       try {
         activeLandTone.osc.stop();
@@ -858,6 +861,7 @@
       dino.isJumpHeld = false;
       setDashing(false);
       setDucking(false);
+      stopLandSound();
       dino.animTimer = 0;
       dino.animFrame = 0;
     }
@@ -1310,7 +1314,7 @@
         if (wasInAir) {
           dino.animTimer = 0; // Чтобы шаг не наложился сразу на звук приземления
           if (!dino.isJumpHeld) {
-            playLandSound();
+            landSoundTimer = LAND_SOUND_DELAY;
           }
           spawnDust(dino.x + dino.width / 2, GROUND_Y - 3, 2, true);
         }
@@ -1319,6 +1323,14 @@
       // Если кнопка прыжка всё ещё зажата — сразу прыгаем снова (не зависим от автоповтора ОС)
       if (dino.isOnGround && dino.isJumpHeld) {
         jump();
+      }
+
+      // Проигрываем отложенный звук приземления, только если за LAND_SOUND_DELAY игрок не нажал прыжок
+      if (landSoundTimer > 0) {
+        landSoundTimer = Math.max(0, landSoundTimer - dt);
+        if (landSoundTimer === 0 && dino.isOnGround && !dino.isJumpHeld) {
+          playLandSound();
+        }
       }
 
       // Переключаем кадр анимации ног и играем «тук» только пока бежим и не тормозим
@@ -1430,6 +1442,7 @@
           dino.isBraking = false;
           setDashing(false);
           setDucking(false);
+          stopLandSound();
           playGameOverSound();
 
           // Если побили рекорд — сохраняем его в localStorage
