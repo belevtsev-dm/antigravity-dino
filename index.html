@@ -214,6 +214,7 @@
     const MAX_SPEED = 720;            // Максимальная скорость мира (пикселей в секунду)
     const DASH_SPEED_MULTIPLIER = 1.25; // Ускорение игры при рывке (+25%)
     const DASH_DUCK_SPEED_MULTIPLIER = 0.9; // Скорость игры в комбинации dash + duck в точке B (+15%)
+    const DUCK_SPEED_MULTIPLIER = 0.9;      // Скорость игры в обычном приседе duck (-10%)
     // const JUMP_SPEED_MULTIPLIER = 1.12; // Лёгкое ускорение сцены в прыжке (+12%)
     const JUMP_SPEED_MULTIPLIER = 1; // Ускорение сцены в прыжке (+0%)
     const BASE_DASH_OFFSET = 70;      // Базовое смещение динозавра вправо (B - A) на стартовой скорости
@@ -1206,7 +1207,11 @@
         const isDashDuck = dino.isDucking && keys.dash && dino.x > dino.baseX + 0.5;
         const speedBoost = dino.isBraking
           ? 1
-          : (dino.isDashing ? DASH_SPEED_MULTIPLIER : (isDashDuck ? DASH_DUCK_SPEED_MULTIPLIER : 1));
+          : (dino.isDashing
+            ? DASH_SPEED_MULTIPLIER
+            : (isDashDuck
+              ? DASH_DUCK_SPEED_MULTIPLIER
+              : (dino.isDucking ? DUCK_SPEED_MULTIPLIER : 1)));
         const targetSpeed = dino.isBraking ? 0 : baseCurrentSpeed * speedBoost;
 
         // Плавно тормозим до 0 или разгоняемся обратно до целевой скорости
