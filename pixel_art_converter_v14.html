@@ -475,12 +475,36 @@
       color: var(--text);
     }
 
-    .sprite-color-dot {
-      width: 12px;
-      height: 12px;
-      border-radius: 3px;
-      border: 1px solid rgba(15, 23, 42, 0.18);
-      flex-shrink: 0;
+    .sprite-color-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 6px 2px 3px;
+      cursor: pointer;
+    }
+
+    .sprite-color-control:hover {
+      border-color: #cbd5e1;
+    }
+
+    .sprite-color-picker {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .sprite-color-hex {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 500;
     }
 
     .sprite-detail-meta {
@@ -2271,6 +2295,56 @@
         }
       }
 
+      function updateSpriteColorLive(sprite, newColor) {
+        if (!sprite || !/^#[0-9a-fA-F]{6}$/.test(newColor)) return;
+        sprite.color = newColor;
+        if (sprite.palette && typeof sprite.palette === "object" && sprite.palette["#"]) {
+          sprite.palette["#"] = newColor;
+        }
+
+        // Обновляем миниатюру спрайта в левой колонке без перерисовки DOM
+        const card = Array.from(spritesPreviewGrid.querySelectorAll(".sprite-card"))
+          .find(el => el.dataset.spriteId === (sprite.id || ""));
+        if (card) {
+          const cardCanvas = card.querySelector("canvas");
+          const previewFrame = getSpritePreviewFrame(sprite);
+          if (cardCanvas && previewFrame) {
+            renderSpriteThumbCanvas(cardCanvas, previewFrame, sprite, SPRITE_PREVIEW_SCALE);
+          }
+        }
+
+        // Обновляем все кадры всех анимаций спрайта в правой колонке без перерисовки DOM
+        const groups = spriteAnimationsPanel.querySelectorAll(".anim-group");
+        groups.forEach(group => {
+          const animName = group.dataset.animName;
+          const anim = sprite.animations && sprite.animations[animName];
+          if (!anim || !Array.isArray(anim.frames)) return;
+          group.querySelectorAll(".anim-frame-item").forEach(item => {
+            const idx = parseInt(item.dataset.frameIndex, 10);
+            const frame = anim.frames[idx];
+            const canvas = item.querySelector("canvas");
+            if (canvas && frame) {
+              renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE);
+            }
+          });
+        });
+
+        // Синхронизируем с открытым редактором параметров, если он раскрыт
+        const metaColorInput = spriteAnimationsPanel.querySelector(".inline-form input[type='color']");
+        if (metaColorInput) {
+          metaColorInput.value = newColor;
+        }
+
+        // Синхронизируем с сеткой рисования и анимированным превью, если спрайт открыт в редакторе
+        if (sprite.id === activeSpriteId) {
+          color1Input.value = newColor;
+          renderEditor();
+          updatePreviews();
+        }
+
+        markSpritesDirty(true);
+      }
+
       function renderSelectedSpriteAnimations() {
         spriteAnimationsPanel.innerHTML = "";
         const sprite = getSelectedSprite();
@@ -2302,13 +2376,33 @@
 
         const titleWrap = document.createElement("div");
         titleWrap.className = "sprite-detail-title";
-        const colorDot = document.createElement("span");
-        colorDot.className = "sprite-color-dot";
-        colorDot.style.background = sprite.color || "#0f172a";
-        colorDot.title = sprite.color || "";
+        const currentColor = /^#[0-9a-fA-F]{6}$/.test(sprite.color || "") ? sprite.color : "#0f172a";
+
+        const colorControl = document.createElement("label");
+        colorControl.className = "sprite-color-control";
+        colorControl.title = "Изменить цвет всего спрайта и всех его анимаций";
+
+        const colorPicker = document.createElement("input");
+        colorPicker.type = "color";
+        colorPicker.className = "sprite-color-picker";
+        colorPicker.value = currentColor;
+
+        const colorHex = document.createElement("span");
+        colorHex.className = "sprite-color-hex";
+        colorHex.textContent = currentColor;
+
+        colorPicker.oninput = () => {
+          const nextColor = colorPicker.value;
+          colorHex.textContent = nextColor;
+          updateSpriteColorLive(sprite, nextColor);
+        };
+
+        colorControl.appendChild(colorPicker);
+        colorControl.appendChild(colorHex);
+
         const titleText = document.createElement("span");
         titleText.textContent = sprite.name || sprite.id || "Без имени";
-        titleWrap.appendChild(colorDot);
+        titleWrap.appendChild(colorControl);
         titleWrap.appendChild(titleText);
 
         const rightWrap = document.createElement("div");
