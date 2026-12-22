@@ -507,6 +507,66 @@
       font-weight: 500;
     }
 
+    .anim-color-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .anim-color-picker {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      border-radius: 4px;
+      background: #ffffff;
+      cursor: pointer;
+    }
+
+    .anim-color-picker.is-custom,
+    .frame-color-picker.is-custom {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
+    }
+
+    .anim-frame-footer {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .frame-color-picker {
+      width: 14px;
+      height: 14px;
+      padding: 0;
+      border: 1px solid rgba(15, 23, 42, 0.18);
+      border-radius: 3px;
+      background: #ffffff;
+      cursor: pointer;
+    }
+
+    .color-reset-btn {
+      padding: 0 3px;
+      height: 16px;
+      min-width: 16px;
+      font-size: 10px;
+      line-height: 1;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .color-reset-btn:hover {
+      color: var(--primary);
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+
     .sprite-detail-meta {
       color: var(--muted);
       font-size: 11px;
@@ -1133,6 +1193,7 @@
         defaultFrame1.map(r => r.split("")),
         defaultFrame2.map(r => r.split(""))
       ];
+      let frameColors = [null, null];
       let currentFrame = 0;
       let history = [];
       const MAX_HISTORY = 40;
@@ -1187,12 +1248,18 @@
         return Array.from({ length: h }, () => Array(w).fill("."));
       }
 
+      function getEditorFrameColor(idx) {
+        const c = frameColors[idx];
+        return (typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c)) ? c : color1Input.value;
+      }
+
       function saveHistory() {
         history.push({
           width,
           height,
           currentFrame,
-          frames: cloneFrames(frames)
+          frames: cloneFrames(frames),
+          frameColors: [...frameColors]
         });
         if (history.length > MAX_HISTORY) history.shift();
         undoBtn.disabled = history.length === 0;
@@ -1205,6 +1272,9 @@
         height = state.height;
         currentFrame = state.currentFrame;
         frames = state.frames;
+        frameColors = Array.isArray(state.frameColors)
+          ? [...state.frameColors]
+          : frames.map(() => null);
         syncDimensionInputs();
         undoBtn.disabled = history.length === 0;
         renderAll();
@@ -1233,6 +1303,8 @@
         saveHistory();
         const [moved] = frames.splice(fromIdx, 1);
         frames.splice(toIdx, 0, moved);
+        const [movedColor] = frameColors.splice(fromIdx, 1);
+        frameColors.splice(toIdx, 0, movedColor !== undefined ? movedColor : null);
 
         if (currentFrame === fromIdx) {
           currentFrame = toIdx;
@@ -1323,13 +1395,14 @@
         if (showOnion && frames.length > 1) {
           const prevIdx = (currentFrame - 1 + frames.length) % frames.length;
           const prevGrid = frames[prevIdx];
+          const prevColor1 = getEditorFrameColor(prevIdx);
           ctx.save();
           ctx.globalAlpha = 0.22;
           for (let y = 0; y < height; y++) {
             for (let x = 0; x < width; x++) {
               const ch = (prevGrid[y] && prevGrid[y][x]) || ".";
               if (ch === "#") {
-                ctx.fillStyle = color1Input.value;
+                ctx.fillStyle = prevColor1;
                 ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
               } else if (ch === "@") {
                 ctx.fillStyle = color2Input.value;
@@ -1341,12 +1414,13 @@
         }
 
         const grid = frames[currentFrame];
+        const currentColor1 = getEditorFrameColor(currentFrame);
         let count = 0;
         for (let y = 0; y < height; y++) {
           for (let x = 0; x < width; x++) {
             const ch = grid[y][x];
             if (ch === "#") {
-              ctx.fillStyle = color1Input.value;
+              ctx.fillStyle = currentColor1;
               ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
               count++;
             } else if (ch === "@") {
@@ -1374,17 +1448,18 @@
         }
       }
 
-      function renderPreviewCanvas(canvas, scale, grid) {
+      function renderPreviewCanvas(canvas, scale, grid, primaryColor) {
         canvas.width = width * scale;
         canvas.height = height * scale;
         const pctx = canvas.getContext("2d");
         pctx.clearRect(0, 0, canvas.width, canvas.height);
 
+        const fill1 = primaryColor || color1Input.value;
         for (let y = 0; y < height; y++) {
           for (let x = 0; x < width; x++) {
             const ch = (grid[y] && grid[y][x]) || ".";
             if (ch === "#") {
-              pctx.fillStyle = color1Input.value;
+              pctx.fillStyle = fill1;
               pctx.fillRect(x * scale, y * scale, scale, scale);
             } else if (ch === "@") {
               pctx.fillStyle = color2Input.value;
@@ -1397,10 +1472,11 @@
       function updatePreviews() {
         const idx = isPlaying ? (animFrameIndex % frames.length) : currentFrame;
         const grid = frames[idx] || frames[0];
+        const frameColor = getEditorFrameColor(idx);
         previewFrameBadge.textContent = "Кадр " + (idx + 1) + " / " + frames.length;
-        renderPreviewCanvas(prev1x, 1, grid);
-        renderPreviewCanvas(prev2x, 2, grid);
-        renderPreviewCanvas(prev3x, 3, grid);
+        renderPreviewCanvas(prev1x, 1, grid, frameColor);
+        renderPreviewCanvas(prev2x, 2, grid, frameColor);
+        renderPreviewCanvas(prev3x, 3, grid, frameColor);
       }
 
       function animLoop(timestamp) {
@@ -1655,6 +1731,7 @@
       document.getElementById("addFrameBtn").onclick = () => {
         saveHistory();
         frames.splice(currentFrame + 1, 0, createEmptyGrid(width, height));
+        frameColors.splice(currentFrame + 1, 0, null);
         currentFrame++;
         renderAll();
       };
@@ -1663,6 +1740,7 @@
         saveHistory();
         const copy = frames[currentFrame].map(r => [...r]);
         frames.splice(currentFrame + 1, 0, copy);
+        frameColors.splice(currentFrame + 1, 0, frameColors[currentFrame] || null);
         currentFrame++;
         renderAll();
       };
@@ -1671,6 +1749,7 @@
         if (frames.length <= 1) return;
         saveHistory();
         frames.splice(currentFrame, 1);
+        frameColors.splice(currentFrame, 1);
         currentFrame = Math.min(currentFrame, frames.length - 1);
         renderAll();
       };
@@ -1803,6 +1882,7 @@
               })
             )
           );
+          frameColors = frames.map(() => null);
           currentFrame = 0;
           renderAll();
         } catch (err) {
@@ -1948,23 +2028,51 @@
         );
       }
 
-      function getSpritePreviewFrame(sprite) {
+      function isHexColor(val) {
+        return typeof val === "string" && /^#[0-9a-fA-F]{6}$/.test(val);
+      }
+
+      function resolveAnimColor(sprite, anim) {
+        if (anim && isHexColor(anim.color)) return anim.color;
+        if (sprite && isHexColor(sprite.color)) return sprite.color;
+        return "#0f172a";
+      }
+
+      function resolveFrameColor(sprite, anim, frameIdx) {
+        if (
+          anim &&
+          Array.isArray(anim.frameColors) &&
+          isHexColor(anim.frameColors[frameIdx])
+        ) {
+          return anim.frameColors[frameIdx];
+        }
+        return resolveAnimColor(sprite, anim);
+      }
+
+      function getSpritePreviewInfo(sprite) {
         if (!sprite || !sprite.animations || typeof sprite.animations !== "object") {
-          return null;
+          return { frame: null, color: "#0f172a" };
         }
         const animKeys = Object.keys(sprite.animations);
-        if (animKeys.length === 0) return null;
+        if (animKeys.length === 0) return { frame: null, color: "#0f172a" };
         const animKey = sprite.animations[sprite.defaultAnimation]
           ? sprite.defaultAnimation
           : animKeys[0];
         const anim = sprite.animations[animKey];
         if (!anim || !Array.isArray(anim.frames) || anim.frames.length === 0) {
-          return null;
+          return { frame: null, color: "#0f172a" };
         }
-        return anim.frames[0];
+        return {
+          frame: anim.frames[0],
+          color: resolveFrameColor(sprite, anim, 0)
+        };
       }
 
-      function renderSpriteThumbCanvas(canvas, frame, sprite, scale) {
+      function getSpritePreviewFrame(sprite) {
+        return getSpritePreviewInfo(sprite).frame;
+      }
+
+      function renderSpriteThumbCanvas(canvas, frame, sprite, scale, overrideColor) {
         const h = Array.isArray(frame) ? frame.length : 0;
         const w = h > 0 && typeof frame[0] === "string" ? frame[0].length : 0;
         canvas.width = Math.max(1, w * scale);
@@ -1972,7 +2080,7 @@
         const sctx = canvas.getContext("2d");
         sctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        const baseColor = sprite.color || "#0f172a";
+        const baseColor = isHexColor(overrideColor) ? overrideColor : (sprite.color || "#0f172a");
         const palette = sprite.palette && typeof sprite.palette === "object" ? sprite.palette : null;
 
         for (let y = 0; y < h; y++) {
@@ -1980,10 +2088,12 @@
           for (let x = 0; x < w; x++) {
             const ch = row[x] || ".";
             if (ch === ".") continue;
-            if (palette && palette[ch]) {
+            if (ch === "#") {
+              sctx.fillStyle = isHexColor(overrideColor)
+                ? overrideColor
+                : ((palette && palette["#"]) || baseColor);
+            } else if (palette && palette[ch]) {
               sctx.fillStyle = palette[ch];
-            } else if (ch === "#") {
-              sctx.fillStyle = baseColor;
             } else {
               continue;
             }
@@ -2043,13 +2153,16 @@
             });
           })
         );
+        frameColors = rawFrames.map((_, idx) => {
+          const fc = Array.isArray(anim.frameColors) ? anim.frameColors[idx] : null;
+          return isHexColor(fc) ? fc : null;
+        });
+
         const clampedFrame = Math.max(0, Math.min(frames.length - 1, initialFrameIndex));
         currentFrame = clampedFrame;
         animFrameIndex = clampedFrame;
 
-        if (typeof sprite.color === "string" && /^#[0-9a-fA-F]{6}$/.test(sprite.color)) {
-          color1Input.value = sprite.color;
-        }
+        color1Input.value = resolveAnimColor(sprite, anim);
 
         const animFps = Number(anim.fps);
         if (Number.isFinite(animFps) && animFps > 0) {
@@ -2077,8 +2190,21 @@
         anim.frames = serializeEditorFramesForSprite(sprite);
         anim.fps = frames.length <= 1 ? 0 : fps;
 
-        if (/^#[0-9a-fA-F]{6}$/.test(color1Input.value)) {
-          sprite.color = color1Input.value;
+        if (isHexColor(color1Input.value)) {
+          if (isHexColor(sprite.color) && color1Input.value.toLowerCase() === sprite.color.toLowerCase()) {
+            delete anim.color;
+          } else {
+            anim.color = color1Input.value;
+          }
+        }
+
+        const cleanedFrameColors = frames.map((_, idx) =>
+          isHexColor(frameColors[idx]) ? frameColors[idx] : null
+        );
+        if (cleanedFrameColors.some(Boolean)) {
+          anim.frameColors = cleanedFrameColors;
+        } else {
+          delete anim.frameColors;
         }
 
         markSpritesDirty(true);
@@ -2102,6 +2228,9 @@
 
         const blankFrame = Array.from({ length: fh }, () => ".".repeat(fw));
         anim.frames.push(blankFrame);
+        if (Array.isArray(anim.frameColors)) {
+          anim.frameColors.push(null);
+        }
         if (anim.frames.length >= 2 && (!Number(anim.fps) || Number(anim.fps) <= 0)) {
           anim.fps = 8;
         }
@@ -2282,6 +2411,12 @@
         }
 
         anim.frames.splice(frameIdx, 1);
+        if (Array.isArray(anim.frameColors)) {
+          anim.frameColors.splice(frameIdx, 1);
+          if (!anim.frameColors.some(isHexColor)) {
+            delete anim.frameColors;
+          }
+        }
         if (anim.frames.length === 1) {
           anim.fps = 0;
         }
@@ -2295,54 +2430,133 @@
         }
       }
 
-      function updateSpriteColorLive(sprite, newColor) {
-        if (!sprite || !/^#[0-9a-fA-F]{6}$/.test(newColor)) return;
-        sprite.color = newColor;
-        if (sprite.palette && typeof sprite.palette === "object" && sprite.palette["#"]) {
-          sprite.palette["#"] = newColor;
-        }
+      function refreshSpriteCanvasesLive(sprite) {
+        if (!sprite) return;
 
         // Обновляем миниатюру спрайта в левой колонке без перерисовки DOM
         const card = Array.from(spritesPreviewGrid.querySelectorAll(".sprite-card"))
           .find(el => el.dataset.spriteId === (sprite.id || ""));
         if (card) {
           const cardCanvas = card.querySelector("canvas");
-          const previewFrame = getSpritePreviewFrame(sprite);
-          if (cardCanvas && previewFrame) {
-            renderSpriteThumbCanvas(cardCanvas, previewFrame, sprite, SPRITE_PREVIEW_SCALE);
+          const previewInfo = getSpritePreviewInfo(sprite);
+          if (cardCanvas && previewInfo.frame) {
+            renderSpriteThumbCanvas(cardCanvas, previewInfo.frame, sprite, SPRITE_PREVIEW_SCALE, previewInfo.color);
           }
         }
 
-        // Обновляем все кадры всех анимаций спрайта в правой колонке без перерисовки DOM
+        // Обновляем все кадры всех анимаций спрайта и наследуемые color-инпуты без перерисовки DOM
         const groups = spriteAnimationsPanel.querySelectorAll(".anim-group");
         groups.forEach(group => {
           const animName = group.dataset.animName;
           const anim = sprite.animations && sprite.animations[animName];
           if (!anim || !Array.isArray(anim.frames)) return;
+
+          const animPicker = group.querySelector(".anim-color-picker");
+          if (animPicker && document.activeElement !== animPicker) {
+            animPicker.value = resolveAnimColor(sprite, anim);
+          }
+
           group.querySelectorAll(".anim-frame-item").forEach(item => {
             const idx = parseInt(item.dataset.frameIndex, 10);
             const frame = anim.frames[idx];
             const canvas = item.querySelector("canvas");
+            const fColor = resolveFrameColor(sprite, anim, idx);
             if (canvas && frame) {
-              renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE);
+              renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE, fColor);
+            }
+            const framePicker = item.querySelector(".frame-color-picker");
+            if (framePicker && document.activeElement !== framePicker) {
+              framePicker.value = fColor;
             }
           });
         });
 
         // Синхронизируем с открытым редактором параметров, если он раскрыт
         const metaColorInput = spriteAnimationsPanel.querySelector(".inline-form input[type='color']");
-        if (metaColorInput) {
-          metaColorInput.value = newColor;
+        if (metaColorInput && isHexColor(sprite.color)) {
+          metaColorInput.value = sprite.color;
         }
 
         // Синхронизируем с сеткой рисования и анимированным превью, если спрайт открыт в редакторе
-        if (sprite.id === activeSpriteId) {
-          color1Input.value = newColor;
+        if (sprite.id === activeSpriteId && activeAnimName && sprite.animations && sprite.animations[activeAnimName]) {
+          const activeAnim = sprite.animations[activeAnimName];
+          color1Input.value = resolveAnimColor(sprite, activeAnim);
+          frameColors = frames.map((_, idx) => {
+            const fc = Array.isArray(activeAnim.frameColors) ? activeAnim.frameColors[idx] : null;
+            return isHexColor(fc) ? fc : null;
+          });
           renderEditor();
           updatePreviews();
         }
+      }
 
+      function updateSpriteColorLive(sprite, newColor) {
+        if (!sprite || !isHexColor(newColor)) return;
+        sprite.color = newColor;
+        if (sprite.palette && typeof sprite.palette === "object" && sprite.palette["#"]) {
+          sprite.palette["#"] = newColor;
+        }
+        refreshSpriteCanvasesLive(sprite);
         markSpritesDirty(true);
+      }
+
+      function updateAnimColorLive(sprite, animName, newColor) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName] || !isHexColor(newColor)) return;
+        const anim = sprite.animations[animName];
+        if (isHexColor(sprite.color) && newColor.toLowerCase() === sprite.color.toLowerCase()) {
+          delete anim.color;
+        } else {
+          anim.color = newColor;
+        }
+        refreshSpriteCanvasesLive(sprite);
+        markSpritesDirty(true);
+      }
+
+      function resetAnimColor(sprite, animName) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
+        delete sprite.animations[animName].color;
+        markSpritesDirty(true);
+        refreshSpriteCanvasesLive(sprite);
+        renderSelectedSpriteAnimations();
+      }
+
+      function updateFrameColorLive(sprite, animName, frameIdx, newColor) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName] || !isHexColor(newColor)) return;
+        const anim = sprite.animations[animName];
+        const count = Array.isArray(anim.frames) ? anim.frames.length : 0;
+        if (frameIdx < 0 || frameIdx >= count) return;
+
+        const inheritedColor = resolveAnimColor(sprite, anim);
+        if (!Array.isArray(anim.frameColors)) {
+          anim.frameColors = Array(count).fill(null);
+        }
+        while (anim.frameColors.length < count) {
+          anim.frameColors.push(null);
+        }
+
+        anim.frameColors[frameIdx] = newColor.toLowerCase() === inheritedColor.toLowerCase()
+          ? null
+          : newColor;
+
+        if (!anim.frameColors.some(isHexColor)) {
+          delete anim.frameColors;
+        }
+        refreshSpriteCanvasesLive(sprite);
+        markSpritesDirty(true);
+      }
+
+      function resetFrameColor(sprite, animName, frameIdx) {
+        if (!sprite || !sprite.animations || !sprite.animations[animName]) return;
+        const anim = sprite.animations[animName];
+        if (Array.isArray(anim.frameColors) && frameIdx < anim.frameColors.length) {
+          anim.frameColors[frameIdx] = null;
+          if (!anim.frameColors.some(isHexColor)) {
+            delete anim.frameColors;
+          }
+        }
+        markSpritesDirty(true);
+        refreshSpriteCanvasesLive(sprite);
+        renderSelectedSpriteAnimations();
       }
 
       function renderSelectedSpriteAnimations() {
@@ -2376,11 +2590,11 @@
 
         const titleWrap = document.createElement("div");
         titleWrap.className = "sprite-detail-title";
-        const currentColor = /^#[0-9a-fA-F]{6}$/.test(sprite.color || "") ? sprite.color : "#0f172a";
+        const currentColor = isHexColor(sprite.color) ? sprite.color : "#0f172a";
 
         const colorControl = document.createElement("label");
         colorControl.className = "sprite-color-control";
-        colorControl.title = "Изменить цвет всего спрайта и всех его анимаций";
+        colorControl.title = "Основной цвет всего спрайта (для всех анимаций без своего цвета)";
 
         const colorPicker = document.createElement("input");
         colorPicker.type = "color";
@@ -2461,6 +2675,8 @@
           const fh = Array.isArray(firstFrame) ? firstFrame.length : 0;
           const fw = fh > 0 && typeof firstFrame[0] === "string" ? firstFrame[0].length : 0;
           const isLoaded = sprite.id === activeSpriteId && animName === activeAnimName;
+          const hasCustomAnimColor = Boolean(anim && isHexColor(anim.color));
+          const resolvedAnimCol = resolveAnimColor(sprite, anim);
 
           const group = document.createElement("div");
           group.className = "anim-group" + (isLoaded ? " active" : "");
@@ -2497,6 +2713,38 @@
           const fpsText = animFpsVal > 0 ? animFpsVal + " fps" : "статика";
           gInfo.textContent = fw + "×" + fh + " · " + fpsText + " · " + animFrames.length + " к.";
 
+          const animColorWrap = document.createElement("div");
+          animColorWrap.className = "anim-color-wrap";
+          animColorWrap.onclick = e => e.stopPropagation();
+
+          const animColorPicker = document.createElement("input");
+          animColorPicker.type = "color";
+          animColorPicker.className = "anim-color-picker" + (hasCustomAnimColor ? " is-custom" : "");
+          animColorPicker.value = resolvedAnimCol;
+          animColorPicker.title = hasCustomAnimColor
+            ? "Свой цвет анимации «" + animName + "» (" + resolvedAnimCol + ")"
+            : "Задать свой цвет для анимации «" + animName + "»";
+          animColorPicker.oninput = () => {
+            updateAnimColorLive(sprite, animName, animColorPicker.value);
+          };
+          animColorPicker.onchange = () => {
+            renderSelectedSpriteAnimations();
+          };
+          animColorWrap.appendChild(animColorPicker);
+
+          if (hasCustomAnimColor) {
+            const resetAnimBtn = document.createElement("button");
+            resetAnimBtn.type = "button";
+            resetAnimBtn.className = "color-reset-btn";
+            resetAnimBtn.textContent = "↺";
+            resetAnimBtn.title = "Сбросить цвет анимации к цвету спрайта";
+            resetAnimBtn.onclick = e => {
+              e.stopPropagation();
+              resetAnimColor(sprite, animName);
+            };
+            animColorWrap.appendChild(resetAnimBtn);
+          }
+
           const delAnimBtn = document.createElement("button");
           delAnimBtn.type = "button";
           delAnimBtn.className = "btn-xs danger";
@@ -2511,6 +2759,7 @@
           };
 
           gRight.appendChild(gInfo);
+          gRight.appendChild(animColorWrap);
           gRight.appendChild(delAnimBtn);
 
           gHeader.appendChild(gName);
@@ -2521,6 +2770,11 @@
           framesRow.className = "anim-frames-row";
 
           animFrames.forEach((frame, idx) => {
+            const hasCustomFrameColor = Boolean(
+              anim && Array.isArray(anim.frameColors) && isHexColor(anim.frameColors[idx])
+            );
+            const resolvedFrameCol = resolveFrameColor(sprite, anim, idx);
+
             const item = document.createElement("div");
             item.className = "anim-frame-item";
             item.dataset.frameIndex = String(idx);
@@ -2542,15 +2796,50 @@
             const thumb = document.createElement("div");
             thumb.className = "anim-frame-thumb";
             const canvas = document.createElement("canvas");
-            renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE);
+            renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE, resolvedFrameCol);
             thumb.appendChild(canvas);
+
+            const footer = document.createElement("div");
+            footer.className = "anim-frame-footer";
 
             const label = document.createElement("div");
             label.className = "anim-frame-label";
             label.textContent = "Кадр " + (idx + 1);
 
+            const frameColorPicker = document.createElement("input");
+            frameColorPicker.type = "color";
+            frameColorPicker.className = "frame-color-picker" + (hasCustomFrameColor ? " is-custom" : "");
+            frameColorPicker.value = resolvedFrameCol;
+            frameColorPicker.title = hasCustomFrameColor
+              ? "Свой цвет Кадра " + (idx + 1) + " (" + resolvedFrameCol + ")"
+              : "Задать свой цвет для Кадра " + (idx + 1);
+            frameColorPicker.onclick = e => e.stopPropagation();
+            frameColorPicker.oninput = e => {
+              e.stopPropagation();
+              updateFrameColorLive(sprite, animName, idx, frameColorPicker.value);
+            };
+            frameColorPicker.onchange = () => {
+              renderSelectedSpriteAnimations();
+            };
+
+            footer.appendChild(label);
+            footer.appendChild(frameColorPicker);
+
+            if (hasCustomFrameColor) {
+              const resetFrameBtn = document.createElement("button");
+              resetFrameBtn.type = "button";
+              resetFrameBtn.className = "color-reset-btn";
+              resetFrameBtn.textContent = "↺";
+              resetFrameBtn.title = "Сбросить цвет кадра к цвету анимации";
+              resetFrameBtn.onclick = e => {
+                e.stopPropagation();
+                resetFrameColor(sprite, animName, idx);
+              };
+              footer.appendChild(resetFrameBtn);
+            }
+
             item.appendChild(thumb);
-            item.appendChild(label);
+            item.appendChild(footer);
             item.onclick = e => {
               e.stopPropagation();
               loadAnimationIntoEditor(sprite, animName, idx);
@@ -2629,7 +2918,8 @@
           card.className = "sprite-card" + (sprite.id === selectedSpriteId ? " selected" : "");
           card.dataset.spriteId = sprite.id || "";
 
-          const frame = getSpritePreviewFrame(sprite);
+          const previewInfo = getSpritePreviewInfo(sprite);
+          const frame = previewInfo.frame;
           const animKeys = sprite.animations ? Object.keys(sprite.animations) : [];
           const h = frame ? frame.length : 0;
           const w = h > 0 ? frame[0].length : 0;
@@ -2645,7 +2935,7 @@
           thumb.className = "sprite-thumb";
           const canvas = document.createElement("canvas");
           if (frame) {
-            renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE);
+            renderSpriteThumbCanvas(canvas, frame, sprite, SPRITE_PREVIEW_SCALE, previewInfo.color);
           }
           thumb.appendChild(canvas);
 
