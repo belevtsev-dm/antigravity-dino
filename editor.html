@@ -964,7 +964,7 @@
           <div class="track-sidebar-ruler">Время (с)</div>
           <div class="track-sidebar-label">
             <strong>Птеродактиль</strong>
-            <span>небо (высоты 4/22/48)</span>
+            <span>небо (высоты 4/28/48)</span>
           </div>
           <div class="track-sidebar-label">
             <strong>Носорог</strong>
@@ -1060,11 +1060,36 @@
       rock: []
     };
 
-    // Превью любого объекта по правилу SPRITES_FORMAT.md: animations[defaultAnimation].frames[0]
-    function getPreviewFrame(spriteEntry) {
+    const GREEN_PTERO_ALTITUDE = 28; // Высота среднего зелёного птеродактиля (как в index.html)
+
+    function isGreenPteroAltitude(alt) {
+      const n = Number(alt);
+      return n === GREEN_PTERO_ALTITUDE || n === 22;
+    }
+
+    // Превью любого объекта по правилу SPRITES_FORMAT.md: animations[animName || defaultAnimation].frames[0]
+    function getPreviewFrame(spriteEntry, animName = null) {
       if (!spriteEntry || !spriteEntry.animations) return null;
-      const anim = spriteEntry.animations[spriteEntry.defaultAnimation] || Object.values(spriteEntry.animations)[0];
+      const anim = (animName && spriteEntry.animations[animName])
+        || spriteEntry.animations[spriteEntry.defaultAnimation]
+        || Object.values(spriteEntry.animations)[0];
       return (anim && Array.isArray(anim.frames) && anim.frames.length > 0) ? anim.frames[0] : null;
+    }
+
+    // Приоритет выбора цвета кадра i по SPRITES_FORMAT.md:
+    // 1) anim.frameColors[i] (если задан и не null)
+    // 2) anim.color (если задан)
+    // 3) fallbackColor (sprite.color или цвет из level.json)
+    function resolveAnimFrameColor(spriteEntry, animName = null, frameIndex = 0, fallbackColor = null) {
+      const anim = spriteEntry && spriteEntry.animations && (
+        (animName && spriteEntry.animations[animName])
+        || spriteEntry.animations[spriteEntry.defaultAnimation]
+        || Object.values(spriteEntry.animations)[0]
+      );
+      const frameColor = anim && Array.isArray(anim.frameColors) ? anim.frameColors[frameIndex] : null;
+      if (frameColor) return frameColor;
+      if (anim && anim.color) return anim.color;
+      return fallbackColor || (spriteEntry && spriteEntry.color) || '#374151';
     }
 
     function getSpriteFps(spriteEntry, fallback) {
@@ -1075,20 +1100,21 @@
 
     function buildPalettePresets() {
       const cactusPresets = spriteStore.cactus.map((entry, index) => {
-        const color = entry.color || '#15803d';
+        const baseColor = entry.color || '#15803d';
+        const previewColor = resolveAnimFrameColor(entry, entry.defaultAnimation, 0, baseColor);
         return {
           key: 'cactus_' + entry.id,
           label: entry.name || entry.id,
           sub: 'на земле',
           sprite: getPreviewFrame(entry),
-          color,
+          color: previewColor,
           palette: entry.palette || null,
           create: (time) => ([{
             time,
             type: 'cactus',
             spriteIndex: index,
             spriteId: entry.id,
-            color
+            color: baseColor
           }])
         };
       });
@@ -1096,16 +1122,20 @@
       const pteroPresets = [];
       const primaryPtero = spriteStore.ptero[0];
       if (primaryPtero) {
-        const pteroFrame = getPreviewFrame(primaryPtero);
+        const pteroFlyFrame = getPreviewFrame(primaryPtero, 'fly');
+        const midAnimName = primaryPtero.animations && primaryPtero.animations.cry ? 'cry' : 'fly';
+        const pteroMidFrame = getPreviewFrame(primaryPtero, midAnimName);
         const defaultColor = primaryPtero.color || '#475569';
+        const flyPreviewColor = resolveAnimFrameColor(primaryPtero, 'fly', 0, defaultColor);
+        const midPreviewColor = resolveAnimFrameColor(primaryPtero, midAnimName, 0, '#27ae60');
         const pteroPalette = primaryPtero.palette || null;
         pteroPresets.push(
           {
             key: 'ptero_low',
             label: 'Птеро низкий',
             sub: 'высота 4 (+20)',
-            sprite: pteroFrame,
-            color: defaultColor,
+            sprite: pteroFlyFrame,
+            color: flyPreviewColor,
             palette: pteroPalette,
             create: (time) => ([{
               time,
@@ -1118,14 +1148,14 @@
           {
             key: 'ptero_mid',
             label: 'Птеро зелёный',
-            sub: 'высота 22',
-            sprite: pteroFrame,
-            color: '#27ae60',
+            sub: 'высота ' + GREEN_PTERO_ALTITUDE,
+            sprite: pteroMidFrame,
+            color: midPreviewColor,
             palette: pteroPalette,
             create: (time) => ([{
               time,
               type: 'ptero',
-              altitude: 22,
+              altitude: GREEN_PTERO_ALTITUDE,
               flySpeed: 150,
               color: '#27ae60'
             }])
@@ -1134,8 +1164,8 @@
             key: 'ptero_high',
             label: 'Птеро высокий',
             sub: 'высота 48 (+20)',
-            sprite: pteroFrame,
-            color: defaultColor,
+            sprite: pteroFlyFrame,
+            color: flyPreviewColor,
             palette: pteroPalette,
             wide: true,
             create: (time) => ([{
@@ -1150,21 +1180,22 @@
 
         // Дополнительные птеродактили из sprites.json, если пользователь добавил новые
         for (const extra of spriteStore.ptero.slice(1)) {
-          const color = extra.color || '#475569';
+          const baseColor = extra.color || '#475569';
+          const previewColor = resolveAnimFrameColor(extra, extra.defaultAnimation, 0, baseColor);
           pteroPresets.push({
             key: 'ptero_' + extra.id,
             label: extra.name || extra.id,
-            sub: 'высота 22',
+            sub: 'высота ' + GREEN_PTERO_ALTITUDE,
             sprite: getPreviewFrame(extra),
-            color,
+            color: previewColor,
             palette: extra.palette || null,
             create: (time) => ([{
               time,
               type: 'ptero',
               spriteId: extra.id,
-              altitude: 22,
+              altitude: GREEN_PTERO_ALTITUDE,
               flySpeed: 150,
-              color
+              color: baseColor
             }])
           });
         }
@@ -1173,8 +1204,9 @@
       const rhinoPresets = [];
       const primaryRhino = spriteStore.rhino[0];
       if (primaryRhino) {
-        const rhinoFrame = getPreviewFrame(primaryRhino);
+        const rhinoFrame = getPreviewFrame(primaryRhino, 'run');
         const bigColor = primaryRhino.color || '#9ca3af';
+        const bigPreviewColor = resolveAnimFrameColor(primaryRhino, 'run', 0, bigColor);
         const bigPixelSize = Number(primaryRhino.pixelSize) > 0 ? Number(primaryRhino.pixelSize) : 3;
         const bigFps = getSpriteFps(primaryRhino, 8);
         const rhinoPalette = primaryRhino.palette || null;
@@ -1185,7 +1217,7 @@
             label: 'Большой',
             sub: bigPixelSize + 'px · 85 px/с',
             sprite: rhinoFrame,
-            color: bigColor,
+            color: bigPreviewColor,
             palette: rhinoPalette,
             create: (time) => ([{
               time,
@@ -1201,7 +1233,7 @@
             label: 'Быстрый мал.',
             sub: '2.5px · 170 px/с',
             sprite: rhinoFrame,
-            color: '#6b7280',
+            color: resolveAnimFrameColor(primaryRhino, 'run', 0, '#6b7280'),
             palette: rhinoPalette,
             create: (time) => ([{
               time,
@@ -1217,7 +1249,7 @@
             label: 'Медленный мал.',
             sub: '2.5px · 40 px/с',
             sprite: rhinoFrame,
-            color: '#4b5563',
+            color: resolveAnimFrameColor(primaryRhino, 'run', 0, '#4b5563'),
             palette: rhinoPalette,
             wide: true,
             create: (time) => ([{
@@ -1234,7 +1266,7 @@
             label: 'Стайка носорогов (×3)',
             sub: 'большой + быстрый + медленный',
             sprite: rhinoFrame,
-            color: '#6b7280',
+            color: resolveAnimFrameColor(primaryRhino, 'run', 0, '#6b7280'),
             palette: rhinoPalette,
             wide: true,
             create: (time) => ([
@@ -1247,7 +1279,8 @@
 
         // Дополнительные носороги из sprites.json, если пользователь добавил новые
         for (const extra of spriteStore.rhino.slice(1)) {
-          const color = extra.color || '#9ca3af';
+          const baseColor = extra.color || '#9ca3af';
+          const previewColor = resolveAnimFrameColor(extra, extra.defaultAnimation, 0, baseColor);
           const pxSize = Number(extra.pixelSize) > 0 ? Number(extra.pixelSize) : 3;
           const fps = getSpriteFps(extra, 8);
           rhinoPresets.push({
@@ -1255,7 +1288,7 @@
             label: extra.name || extra.id,
             sub: pxSize + 'px · 85 px/с',
             sprite: getPreviewFrame(extra),
-            color,
+            color: previewColor,
             palette: extra.palette || null,
             create: (time) => ([{
               time,
@@ -1264,14 +1297,15 @@
               pixelSize: pxSize,
               runSpeed: 85,
               animFps: fps,
-              color
+              color: baseColor
             }])
           });
         }
       }
 
       const rockPresets = spriteStore.rock.map((entry, index) => {
-        const color = entry.color || '#535353';
+        const baseColor = entry.color || '#535353';
+        const previewColor = resolveAnimFrameColor(entry, entry.defaultAnimation, 0, baseColor);
         const pixelSize = Number(entry.pixelSize) > 0 ? Number(entry.pixelSize) : 2;
         const collidable = typeof entry.collidable === 'boolean' ? entry.collidable : false;
         return {
@@ -1279,7 +1313,7 @@
           label: entry.name || entry.id,
           sub: collidable ? 'препятствие' : 'декор (фон)',
           sprite: getPreviewFrame(entry),
-          color,
+          color: previewColor,
           palette: entry.palette || null,
           create: (time) => ([{
             time,
@@ -1287,7 +1321,7 @@
             spriteIndex: index,
             spriteId: entry.id,
             pixelSize,
-            color,
+            color: baseColor,
             collidable
           }])
         };
@@ -1452,8 +1486,25 @@
       return ev.type !== 'rock';
     }
 
+    function getEventAnimName(ev, entry) {
+      if (ev.type === 'ptero') {
+        return (isGreenPteroAltitude(ev.altitude) && entry && entry.animations && entry.animations.cry) ? 'cry' : 'fly';
+      }
+      if (ev.type === 'rhino') {
+        return 'run';
+      }
+      return (entry && entry.defaultAnimation) || null;
+    }
+
+    function getEventDisplayColor(ev, entry) {
+      const animName = getEventAnimName(ev, entry);
+      const fallback = ev.color || (entry && entry.color) || '#15803d';
+      return resolveAnimFrameColor(entry, animName, 0, fallback);
+    }
+
     function getEventSprite(ev) {
-      return getPreviewFrame(getEventSpriteEntry(ev));
+      const entry = getEventSpriteEntry(ev);
+      return getPreviewFrame(entry, getEventAnimName(ev, entry));
     }
 
     function getEventTitle(ev) {
@@ -1468,7 +1519,7 @@
         if (ev.spriteId && entry && entry.id !== (spriteStore.ptero[0] && spriteStore.ptero[0].id)) {
           return entry.name || entry.id;
         }
-        if (ev.altitude === 22) return 'Птеро зелёный';
+        if (isGreenPteroAltitude(ev.altitude)) return 'Птеро зелёный';
         if (ev.altitude <= 10) return 'Птеро низкий';
         return 'Птеро высокий';
       }
@@ -1608,7 +1659,14 @@
         chip.title = formatTime(ev.time) + 's · ' + getEventTitle(ev) + ' (' + getEventMeta(ev) + ')';
 
         const spriteEntry = getEventSpriteEntry(ev);
-        const preview = createSpriteCanvas(getPreviewFrame(spriteEntry), ev.color, 34, 22, spriteEntry && spriteEntry.palette);
+        const spriteAnim = getEventAnimName(ev, spriteEntry);
+        const preview = createSpriteCanvas(
+          getPreviewFrame(spriteEntry, spriteAnim),
+          getEventDisplayColor(ev, spriteEntry),
+          34,
+          22,
+          spriteEntry && spriteEntry.palette
+        );
 
         const info = document.createElement('div');
         info.className = 'event-chip-info';
@@ -1715,7 +1773,8 @@
 
     function getEventPreviewBox(ev, worldSpeed) {
       const entry = getEventSpriteEntry(ev);
-      const sprite = getPreviewFrame(entry);
+      const animName = getEventAnimName(ev, entry);
+      const sprite = getPreviewFrame(entry, animName);
       if (!sprite || !sprite.length || !sprite[0]) return null;
 
       let pixelSize = PREVIEW_DEFAULT_PIXEL;
@@ -1734,8 +1793,10 @@
       const ownSpeed = getEventOwnSpeed(ev);
       const arrivalTime = ev.time * (state.baseSpeed + ownSpeed) / (worldSpeed + ownSpeed);
       const worldX = PREVIEW_LEFT_PAD + arrivalTime * worldSpeed;
+      const rawAlt = Number(ev.altitude) || 0;
+      const effectiveAlt = rawAlt === 22 ? GREEN_PTERO_ALTITUDE : rawAlt;
       const y = ev.type === 'ptero'
-        ? PREVIEW_GROUND_Y - height - (Number(ev.altitude) || 0)
+        ? PREVIEW_GROUND_Y - height - effectiveAlt
         : PREVIEW_GROUND_Y - height;
 
       return {
@@ -1748,7 +1809,7 @@
         y,
         width,
         height,
-        color: ev.color || (entry && entry.color) || '#15803d',
+        color: getEventDisplayColor(ev, entry),
         palette: (entry && entry.palette) || null,
         collidable: resolveEventCollidable(ev)
       };
@@ -1837,13 +1898,19 @@
           const dinoScreenX = PREVIEW_LEFT_PAD - dinoW - 14 - scrollLeft;
           const dinoY = PREVIEW_GROUND_Y - dinoH;
           if (dinoScreenX + dinoW >= 0 && dinoScreenX <= viewW) {
+            const dinoColor = resolveAnimFrameColor(
+              spriteStore.dino,
+              spriteStore.dino.defaultAnimation,
+              0,
+              spriteStore.dino.color || '#27ae60'
+            );
             drawPreviewSprite(
               ctx,
               dinoSprite,
               dinoScreenX,
               dinoY,
               dinoPx,
-              spriteStore.dino.color || '#27ae60',
+              dinoColor,
               spriteStore.dino.palette || null
             );
             ctx.fillStyle = '#6b7280';
@@ -1944,7 +2011,7 @@
               <label for="inspAltitude">Высота над землёй</label>
               <select id="inspAltitude">
                 <option value="4" ${ev.altitude === 4 ? 'selected' : ''}>4 (низкий)</option>
-                <option value="22" ${ev.altitude === 22 ? 'selected' : ''}>22 (средний)</option>
+                <option value="${GREEN_PTERO_ALTITUDE}" ${isGreenPteroAltitude(ev.altitude) ? 'selected' : ''}>${GREEN_PTERO_ALTITUDE} (средний)</option>
                 <option value="48" ${ev.altitude === 48 ? 'selected' : ''}>48 (высокий)</option>
               </select>
             </div>
@@ -2044,7 +2111,8 @@
           btn.type = 'button';
           btn.className = 'sprite-pick-btn' + (isSelected ? ' active' : '');
           btn.title = entry.name || entry.id;
-          btn.appendChild(createSpriteCanvas(getPreviewFrame(entry), ev.color, 34, 22, entry.palette));
+          const pickColor = resolveAnimFrameColor(entry, entry.defaultAnimation, 0, ev.color);
+          btn.appendChild(createSpriteCanvas(getPreviewFrame(entry), pickColor, 34, 22, entry.palette));
           const span = document.createElement('span');
           span.textContent = '#' + idx;
           btn.appendChild(span);
@@ -2064,7 +2132,8 @@
           btn.type = 'button';
           btn.className = 'sprite-pick-btn' + (isSelected ? ' active' : '');
           btn.title = entry.name || entry.id;
-          btn.appendChild(createSpriteCanvas(getPreviewFrame(entry), ev.color, 34, 22, entry.palette));
+          const pickColor = resolveAnimFrameColor(entry, entry.defaultAnimation, 0, ev.color);
+          btn.appendChild(createSpriteCanvas(getPreviewFrame(entry), pickColor, 34, 22, entry.palette));
           const span = document.createElement('span');
           span.textContent = '#' + idx;
           btn.appendChild(span);
@@ -2086,7 +2155,7 @@
       } else if (ev.type === 'ptero') {
         document.getElementById('inspAltitude').addEventListener('change', (e) => {
           ev.altitude = Number(e.target.value);
-          ev.color = ev.altitude === 22 ? '#27ae60' : '#475569';
+          ev.color = isGreenPteroAltitude(ev.altitude) ? '#27ae60' : '#475569';
           renderTimeline();
           renderInspector();
         });
@@ -2349,7 +2418,7 @@
           { time: 3.2, type: 'rock', spriteIndex: 0, spriteId: 'rock_1', pixelSize: 2, color: '#535353', collidable: false },
           { time: 4.5, type: 'cactus', spriteIndex: 3, spriteId: 'cactus_tree', color: '#15803d' },
           { time: 7.5, type: 'ptero', altitude: 4, flySpeed: 150, color: '#475569' },
-          { time: 11.0, type: 'ptero', altitude: 22, flySpeed: 150, color: '#27ae60' },
+          { time: 11.0, type: 'ptero', altitude: GREEN_PTERO_ALTITUDE, flySpeed: 150, color: '#27ae60' },
           { time: 14.5, type: 'cactus', spriteIndex: 2, spriteId: 'cactus_double', color: '#15803d' },
           { time: 16.0, type: 'rock', spriteIndex: 2, spriteId: 'rock_3', pixelSize: 2, color: '#535353', collidable: false },
           { time: 18.0, type: 'rhino', pixelSize: 3, runSpeed: 85, animFps: 8, color: '#9ca3af' },
