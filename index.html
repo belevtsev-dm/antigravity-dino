@@ -1940,6 +1940,9 @@
       dino.width = dino.standWidth;
       dino.height = dino.standHeight;
       dino.y = GROUND_Y - dino.height;
+      if (dinoEntry.color) {
+        dino.color = dinoEntry.color;
+      }
 
       clouds.length = 0;
       clouds.push(
