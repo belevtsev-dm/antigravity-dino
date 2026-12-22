@@ -532,7 +532,11 @@
     // Создаёт спрайт финишного флага (flag_finish) у правого края экрана
     function spawnFinishFlag(spawnOffset = 0) {
       const entry = SPRITES_BY_ID.flag_finish;
-      const frames = entry && getAnimFrames(entry, entry.defaultAnimation);
+      const manualFlagEvent = loadedLevel
+        ? loadedLevel.events.find(ev => ev.spriteId === 'flag_finish')
+        : null;
+      const animName = (entry && entry.defaultAnimation) || 'idle';
+      const frames = entry && getAnimFrames(entry, animName);
       const sprite = (frames && frames[0]) || [
         '...#######',
         '...#.#.#.#',
@@ -546,9 +550,12 @@
         '...#......',
         '#######...'
       ];
-      const pixelSize = (entry && entry.pixelSize) || PIXEL_SIZE;
+      const pixelSize = Number(manualFlagEvent && manualFlagEvent.pixelSize) > 0
+        ? Number(manualFlagEvent.pixelSize)
+        : ((entry && entry.pixelSize) || PIXEL_SIZE);
       const width = sprite[0].length * pixelSize;
       const height = sprite.length * pixelSize;
+      const levelOrDefaultColor = (manualFlagEvent && manualFlagEvent.color) || (entry && entry.color) || '#15803d';
 
       finishFlag = {
         x: canvas.width + 20 + Math.max(-20, Math.min(0, spawnOffset)),
@@ -557,7 +564,7 @@
         height: height,
         pixelSize: pixelSize,
         sprite: sprite,
-        color: resolveAnimFrameColor(entry, entry && (entry.defaultAnimation || 'idle'), 0, (entry && entry.color) || '#15803d')
+        color: resolveAnimFrameColor(entry, animName, 0, levelOrDefaultColor)
       };
     }
 
