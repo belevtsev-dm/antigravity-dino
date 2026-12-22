@@ -249,6 +249,7 @@
     // Символ '#' — закрашенный пиксель, '.' — пустое место
     let DINO_SPRITES = null;
     let CACTUS_SPRITES = [];
+    let CACTUS_ENTRIES = [];
     let RHINO_SPRITES = [];
     let PTERO_SPRITES = [];
     let PTERO_CRY_SPRITES = [];
@@ -556,7 +557,7 @@
         height: height,
         pixelSize: pixelSize,
         sprite: sprite,
-        color: (entry && entry.color) || '#15803d'
+        color: resolveAnimFrameColor(entry, entry && (entry.defaultAnimation || 'idle'), 0, (entry && entry.color) || '#15803d')
       };
     }
 
@@ -860,10 +861,12 @@
 
       if (ev.type === 'cactus') {
         const byId = ev.spriteId && SPRITES_BY_ID[ev.spriteId];
-        const byIdAnim = byId && byId.animations[byId.defaultAnimation || 'idle'];
         const index = Number(ev.spriteIndex) || 0;
+        const cactusEntry = byId || CACTUS_ENTRIES[index] || CACTUS_ENTRIES[0];
+        const animName = (cactusEntry && cactusEntry.defaultAnimation) || 'idle';
+        const byIdAnim = cactusEntry && cactusEntry.animations[animName];
         const sprite = (byIdAnim && byIdAnim.frames[0]) || CACTUS_SPRITES[index] || CACTUS_SPRITES[0];
-        const pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (byId && byId.pixelSize) || PIXEL_SIZE;
+        const pixelSize = Number(ev.pixelSize) > 0 ? Number(ev.pixelSize) : (cactusEntry && cactusEntry.pixelSize) || PIXEL_SIZE;
         const width = sprite[0].length * pixelSize;
         const height = sprite.length * pixelSize;
 
@@ -875,13 +878,16 @@
           height: height,
           pixelSize: pixelSize,
           sprite: sprite,
-          collidable: resolveCollidable(ev, byId, true),
+          spriteEntry: cactusEntry,
+          animName: animName,
+          collidable: resolveCollidable(ev, cactusEntry, true),
           speedMultiplier: 1,
-          color: ev.color || (byId && byId.color) || '#15803d'
+          color: ev.color || (cactusEntry && cactusEntry.color) || '#15803d'
         });
       } else if (ev.type === 'rock') {
         const byId = ev.spriteId && SPRITES_BY_ID[ev.spriteId];
-        const byIdAnim = byId && byId.animations[byId.defaultAnimation || 'idle'];
+        const animName = (byId && byId.defaultAnimation) || 'idle';
+        const byIdAnim = byId && byId.animations[animName];
         const index = Number(ev.spriteIndex) || 0;
         const sprite = (byIdAnim && byIdAnim.frames[0]) || ROCK_SPRITES[index] || ROCK_SPRITES[0];
         if (!sprite) return;
@@ -897,8 +903,10 @@
           height: height,
           pixelSize: pixelSize,
           sprite: sprite,
+          spriteEntry: byId,
+          animName: animName,
           collidable: collidable,
-          color: ev.color || (byId && byId.color) || GROUND_COLOR
+          color: resolveAnimFrameColor(byId, animName, 0, ev.color || (byId && byId.color) || GROUND_COLOR)
         };
 
         if (collidable) {
@@ -911,6 +919,7 @@
         const rawAltitude = Number.isFinite(Number(ev.altitude)) ? Number(ev.altitude) : GREEN_PTERO_ALTITUDE;
         const altitude = rawAltitude === 22 ? GREEN_PTERO_ALTITUDE : rawAltitude;
         const isMiddlePtero = altitude === GREEN_PTERO_ALTITUDE;
+        const animName = isMiddlePtero && pteroEntry && pteroEntry.animations && pteroEntry.animations.cry ? 'cry' : 'fly';
         const frames = isMiddlePtero ? PTERO_CRY_SPRITES : PTERO_SPRITES;
         const width = frames[0][0].length * PIXEL_SIZE;
         const height = frames[0].length * PIXEL_SIZE;
@@ -925,6 +934,8 @@
           altitude: altitude,
           flySpeed: flySpeed,
           frames: frames,
+          spriteEntry: pteroEntry,
+          animName: animName,
           animFps: isMiddlePtero ? GREEN_PTERO_ANIM_FPS : 0,
           animTimer: 0,
           animFrame: 0,
@@ -951,6 +962,8 @@
           runSpeed: runSpeed,
           animFps: animFps,
           frames: RHINO_SPRITES,
+          spriteEntry: rhinoEntry,
+          animName: 'run',
           animTimer: 0,
           animFrame: 0,
           bonusAwarded: false,
@@ -987,6 +1000,8 @@
             runSpeed: rhinoType.runSpeed,
             animFps: rhinoType.animFps,
             frames: RHINO_SPRITES,
+            spriteEntry: SPRITES_BY_ID.rhino,
+            animName: 'run',
             animTimer: 0,
             animFrame: 0,
             bonusAwarded: false, // Начислили ли уже +30 за перепрыгивание носорога
@@ -1000,8 +1015,10 @@
       const shouldSpawnPtero = score >= 50 && Math.random() < 0.35;
 
       if (shouldSpawnPtero) {
+        const pteroEntry = SPRITES_BY_ID.ptero;
         const altitude = PTERO_ALTITUDES[Math.floor(Math.random() * PTERO_ALTITUDES.length)];
         const isMiddlePtero = altitude === GREEN_PTERO_ALTITUDE; // Средний птеродактиль: можно и перепрыгнуть, и проскочить снизу!
+        const animName = isMiddlePtero && pteroEntry && pteroEntry.animations && pteroEntry.animations.cry ? 'cry' : 'fly';
         const frames = isMiddlePtero ? PTERO_CRY_SPRITES : PTERO_SPRITES;
         const width = frames[0][0].length * PIXEL_SIZE;
         const height = frames[0].length * PIXEL_SIZE;
@@ -1014,6 +1031,8 @@
           height: height,
           altitude: altitude,
           frames: frames,
+          spriteEntry: pteroEntry,
+          animName: animName,
           animFps: isMiddlePtero ? GREEN_PTERO_ANIM_FPS : 0,
           animTimer: 0,
           animFrame: 0,
@@ -1024,7 +1043,10 @@
         return;
       }
 
-      const sprite = CACTUS_SPRITES[Math.floor(Math.random() * CACTUS_SPRITES.length)];
+      const cactusIndex = Math.floor(Math.random() * CACTUS_SPRITES.length);
+      const cactusEntry = CACTUS_ENTRIES[cactusIndex];
+      const cactusAnimName = (cactusEntry && cactusEntry.defaultAnimation) || 'idle';
+      const sprite = CACTUS_SPRITES[cactusIndex];
       const width = sprite[0].length * PIXEL_SIZE;
       const height = sprite.length * PIXEL_SIZE;
       const x = findFreeX(canvas.width, width);
@@ -1036,8 +1058,10 @@
         width: width,
         height: height,
         sprite: sprite,
+        spriteEntry: cactusEntry,
+        animName: cactusAnimName,
         speedMultiplier: 1,
-        color: '#15803d'
+        color: (cactusEntry && cactusEntry.color) || '#15803d'
       });
     }
 
@@ -1583,10 +1607,13 @@
 
     // Отрисовывает одно препятствие (кактус, птеродактиль, носорог или твёрдый камень)
     function drawSingleObstacle(obstacle, isHitObstacle = false) {
+      const frameIndex = obstacle.frames ? obstacle.animFrame : 0;
       const sprite = obstacle.frames
-        ? obstacle.frames[obstacle.animFrame]
+        ? obstacle.frames[frameIndex]
         : obstacle.sprite;
-      const color = isHitObstacle ? COLLISION_COLOR : obstacle.color;
+      const color = isHitObstacle
+        ? COLLISION_COLOR
+        : resolveAnimFrameColor(obstacle.spriteEntry, obstacle.animName, frameIndex, obstacle.color);
 
       if (obstacle.type === 'rhino') {
         // Мягкий контур для носорога
@@ -1624,27 +1651,48 @@
         return;
       }
 
+      let animName = 'idle';
+      let frameIndex = 0;
       let sprite = DINO_SPRITES.idle;
 
       if (isGameOver) {
+        animName = isFinished ? 'idle' : 'dead';
         sprite = isFinished ? DINO_SPRITES.idle : DINO_SPRITES.dead;
       } else if (!isStarted) {
+        animName = 'idle';
         sprite = DINO_SPRITES.idle;
       } else if (dino.isOnGround && dino.isDucking) {
-        sprite = (dino.isBraking || gameSpeed <= 10)
-          ? DINO_SPRITES.duck_idle
-          : DINO_SPRITES.duck[dino.animFrame % DINO_SPRITES.duck.length];
+        if (dino.isBraking || gameSpeed <= 10) {
+          animName = 'duck_idle';
+          sprite = DINO_SPRITES.duck_idle;
+        } else {
+          animName = 'duck';
+          frameIndex = dino.animFrame % DINO_SPRITES.duck.length;
+          sprite = DINO_SPRITES.duck[frameIndex];
+        }
       } else if (dino.isOnGround && dino.isDashing) {
-        sprite = (dino.isBraking || gameSpeed <= 10)
-          ? DINO_SPRITES.dash_idle
-          : DINO_SPRITES.dash[dino.animFrame % DINO_SPRITES.dash.length];
+        if (dino.isBraking || gameSpeed <= 10) {
+          animName = 'dash_idle';
+          sprite = DINO_SPRITES.dash_idle;
+        } else {
+          animName = 'dash';
+          frameIndex = dino.animFrame % DINO_SPRITES.dash.length;
+          sprite = DINO_SPRITES.dash[frameIndex];
+        }
       } else if (dino.isOnGround) {
-        sprite = (dino.isBraking || gameSpeed <= 10)
-          ? DINO_SPRITES.idle
-          : DINO_SPRITES.run[dino.animFrame % DINO_SPRITES.run.length];
+        if (dino.isBraking || gameSpeed <= 10) {
+          animName = 'idle';
+          sprite = DINO_SPRITES.idle;
+        } else {
+          animName = 'run';
+          frameIndex = dino.animFrame % DINO_SPRITES.run.length;
+          sprite = DINO_SPRITES.run[frameIndex];
+        }
       }
 
-      const color = (isGameOver && !isFinished) ? DINO_COLLISION_COLOR : dino.color;
+      const color = (isGameOver && !isFinished)
+        ? DINO_COLLISION_COLOR
+        : resolveAnimFrameColor(SPRITES_BY_ID.dino, animName, frameIndex, dino.color);
 
       if (isGameOver && !isFinished && deathBlinkTimer <= 0 && deathFadeTimer > 0) {
         ctx.save();
@@ -1883,6 +1931,20 @@
       return (anim && Array.isArray(anim.frames) && anim.frames.length > 0) ? anim.frames : null;
     }
 
+    // Возвращает цвет кадра i анимации по приоритету SPRITES_FORMAT.md:
+    // 1) anim.frameColors[i] (если задан и не null)
+    // 2) anim.color (если задан)
+    // 3) fallbackColor (sprite.color или цвет, заданный уровнем в level.json)
+    function resolveAnimFrameColor(spriteEntry, animName, frameIndex = 0, fallbackColor = null) {
+      const anim = spriteEntry && spriteEntry.animations && (
+        spriteEntry.animations[animName] || spriteEntry.animations[spriteEntry.defaultAnimation]
+      );
+      const frameColor = anim && Array.isArray(anim.frameColors) ? anim.frameColors[frameIndex] : null;
+      if (frameColor) return frameColor;
+      if (anim && anim.color) return anim.color;
+      return fallbackColor || (spriteEntry && spriteEntry.color) || '#374151';
+    }
+
     // Применяет загруженные спрайты формата v2 (SPRITES_FORMAT.md), рассчитывает размеры динозавра, создаёт тучи и камни
     function applySprites(data) {
       if (!data || data.version !== 2 || !Array.isArray(data.sprites)) {
@@ -1924,6 +1986,7 @@
         duck_idle: dinoDuckIdleFrames[0],
         dead: dinoDeadFrames[0]
       };
+      CACTUS_ENTRIES = cactusEntries;
       CACTUS_SPRITES = cactusEntries.map(entry => getAnimFrames(entry, entry.defaultAnimation)[0]);
       RHINO_SPRITES = getAnimFrames(rhinoEntry, 'run');
       PTERO_SPRITES = getAnimFrames(pteroEntry, 'fly');
